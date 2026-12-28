@@ -13,11 +13,11 @@ boleh(k) { return Gudang.boleh(k); }
 keluar() { Gudang.keluar(); }
 gerbang() {
 const ada = this.akunData().users.length > 0, s = this.saya();
-return { bulanIni: Situs.bulan(), tanggalIni: Situs.tanggal(), kunci: !s, terbuka: !!s, adaSaya: !!s, belumAda: !ada, namaSaya: s ? s.nama : '', peranSaya: s ? s.role : '', kelola: !!s && s.role === 'Owner', keluar: () => this.keluar(), bolehUang: this.boleh('uang'), bolehBiaya: this.boleh('biaya'), bolehOrder: this.boleh('order'), bolehTimeline: this.boleh('timeline') };
+return { bulanIni: Situs.bulan(), tanggalIni: Situs.tanggal(), kunci: !s, terbuka: !!s, adaSaya: !!s, belumAda: !ada, namaSaya: s ? s.nama : '', peranSaya: s ? Bahasa.label(s.role) : '', kelola: !!s && s.role === 'Owner', keluar: () => this.keluar(), bolehUang: this.boleh('uang'), bolehBiaya: this.boleh('biaya'), bolehOrder: this.boleh('order'), bolehTimeline: this.boleh('timeline') };
 }
 // Pesan hiu: berganti tiap 5 menit, atau saat hiunya ditekan
-MSG = ["Username dan password dibuat oleh owner.", "Kalau lupa password, hubungi owner.", "Aku jaga pintunya."];
-HINT = "Hai, aku Bowie. Masuk dulu, ya.";
+get MSG() { return [T("Username dan password dibuat oleh owner."), T("Kalau lupa password, hubungi owner."), T("Aku jaga pintunya.")]; }
+get HINT() { return T("Hai, aku Bowie. Masuk dulu, ya."); }
 slot = Math.floor(Date.now() / 300000);
 first = this.slot;
 taps = 0;
@@ -41,26 +41,26 @@ const n = this.slot - this.first + this.taps;
 const msg = this.news();
 const bubble = this.HINT && n === 0 ? this.HINT : msg[(this.slot + this.taps) % msg.length];
 const flipNight = () => { this.night = !this.night; try { Gudang.setItem('zamera-malam', this.night ? '1' : '0'); } catch (e) {} this.forceUpdate(); };
-return { ...this.gerbang(), ...this.page(), theme: this.night ? 'night' : 'day', nightOn: this.night, sunOff: !this.night, nightText: this.night ? 'Mode siang' : 'Mode malam', flipNight, bubble, next: () => { this.taps += 1; this.forceUpdate(); } };
+return { ...this.gerbang(), ...this.page(), theme: this.night ? 'night' : 'day', nightOn: this.night, sunOff: !this.night, nightText: this.night ? T('Mode siang') : T('Mode malam'), flipNight, bubble, next: () => { this.taps += 1; this.forceUpdate(); } };
 }
 state = { f: { user: '', sandi: '' }, err: '', lihat: false, sibuk: false };
 tekanEnter = (e) => { if (e.key === 'Enter' && e.target && e.target.id && e.target.id.startsWith('a-')) this.kirim(); };
 async kirim() {
 const f = this.state.f; if (this.state.sibuk) return;
-if (!Gudang.siap()) { this.setState({ err: 'Database belum disambungkan. Isi dulu assets/config.js.' }); return; }
-if (!f.user.trim() || !f.sandi) { this.setState({ err: !f.user.trim() ? 'Username belum diisi.' : 'Password belum diisi.' }); return; }
+if (!Gudang.siap()) { this.setState({ err: T('Database belum disambungkan. Isi dulu assets/config.js.') }); return; }
+if (!f.user.trim() || !f.sandi) { this.setState({ err: !f.user.trim() ? T('Username belum diisi.') : T('Password belum diisi.') }); return; }
 this.setState({ sibuk: true, err: '' });
-try { await Gudang.masuk(f.user, f.sandi); await Gudang.muat(); if (!Gudang.keadaan.saya) { Gudang.simpanSesi(null); this.setState({ sibuk: false, err: 'Akun ini sedang dinonaktifkan. Hubungi owner.' }); return; } location.replace('portal.html'); }
-catch (e) { this.setState({ sibuk: false, f: { ...this.state.f, sandi: '' }, err: e.status === 400 ? 'Username atau password salah.' : e.status === 429 ? 'Terlalu sering mencoba. Tunggu beberapa menit, lalu coba lagi.' : 'Belum bisa terhubung. Cek internet, lalu coba lagi.' }); }
+try { await Gudang.masuk(f.user, f.sandi); await Gudang.muat(); if (!Gudang.keadaan.saya) { Gudang.simpanSesi(null); this.setState({ sibuk: false, err: T('Akun ini sedang dinonaktifkan. Hubungi owner.') }); return; } location.replace('portal.html'); }
+catch (e) { this.setState({ sibuk: false, f: { ...this.state.f, sandi: '' }, err: e.status === 400 ? T('Username atau password salah.') : e.status === 429 ? T('Terlalu sering mencoba. Tunggu beberapa menit, lalu coba lagi.') : T('Belum bisa terhubung. Cek internet, lalu coba lagi.') }); }
 }
 page() {
 const S = this.state, set = {}; ['user', 'sandi'].forEach((n) => { set[n] = (e) => this.setState({ err: '', f: { ...this.state.f, [n]: e.target.value } }); });
-return { f: S.f, set, err: S.err, isian: true, halo: false, bisaLupa: true, tab: 'MASUK', judul: 'Masuk ke portal', sub: 'Khusus tim Zamera Studio.', tombol: S.sibuk ? 'Sebentar...' : 'Masuk', kirim: () => this.kirim(), tipe: S.lihat ? 'text' : 'password', intip: () => this.setState({ lihat: !S.lihat }), intipTeks: S.lihat ? 'Sembunyikan' : 'Lihat' };
+return { f: S.f, set, err: S.err, isian: true, halo: false, bisaLupa: true, tab: T('MASUK'), judul: T('Masuk ke portal'), sub: T('Khusus tim Zamera Studio.'), tombol: S.sibuk ? T('Sebentar...') : T('Masuk'), kirim: () => this.kirim(), tipe: S.lihat ? 'text' : 'password', intip: () => this.setState({ lihat: !S.lihat }), intipTeks: S.lihat ? T('Sembunyikan') : T('Lihat') };
 }
 }
 const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box-sizing: border-box; background: var(--bg); color: var(--ink); font-family: 'Noto Sans', system-ui, sans-serif; font-size: 16px; line-height: 1.5">
 <div class="muka">
-<header class="judul"><div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: clamp(18px, 4vh, 44px)"><button onClick="{{flipNight}}" aria-label="{{nightText}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 44px; min-height: 44px; padding: 0 14px; border: 3px solid var(--acc); background: transparent; font-weight: 800; font-size: 16px"><sc-if value="{{sunOff}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="var(--acc)" d="M4 0h2v1H5v1H4v3h1v1h1v1h3V6h1v2H9v1H8v1H3V9H2V8H1V7H0V3h1V2h1V1h2z"></path></svg></sc-if><sc-if value="{{nightOn}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="#F2A66E" d="M3 3h4v4H3zM4 0h2v2H4zM4 8h2v2H4zM0 4h2v2H0zM8 4h2v2H8zM1 1h1v1H1zM8 1h1v1H8zM1 8h1v1H1zM8 8h1v1H8z"></path></svg></sc-if><span>{{nightText}}</span></button></div><div style="display: flex; gap: 16px; align-items: flex-start"><h1 style="margin: 0; color: var(--acc); font-weight: 900; font-size: clamp(54px, 7.4vw, 104px); line-height: 0.98; letter-spacing: -0.03em">Zamera<br>Studio</h1><div style="writing-mode: vertical-rl; font-size: 17px; font-weight: 800; letter-spacing: 0.04em; margin-top: 12px">Portal kerja tim</div></div></header>
+<header class="judul"><div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: clamp(18px, 4vh, 44px)"><button onClick="{{flipNight}}" aria-label="{{nightText}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 44px; min-height: 44px; padding: 0 14px; border: 3px solid var(--acc); background: transparent; font-weight: 800; font-size: 16px"><sc-if value="{{sunOff}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="var(--acc)" d="M4 0h2v1H5v1H4v3h1v1h1v1h3V6h1v2H9v1H8v1H3V9H2V8H1V7H0V3h1V2h1V1h2z"></path></svg></sc-if><sc-if value="{{nightOn}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="#F2A66E" d="M3 3h4v4H3zM4 0h2v2H4zM4 8h2v2H4zM0 4h2v2H0zM8 4h2v2H8zM1 1h1v1H1zM8 1h1v1H8zM1 8h1v1H1zM8 8h1v1H8z"></path></svg></sc-if><span>{{nightText}}</span></button><div role="group" aria-label="Bahasa" style="display: inline-flex; border: 3px solid var(--acc)"><button onClick="{{bhs.keEn}}" aria-pressed="{{bhs.e.0}}" aria-label="English" lang="en" style="min-width: 42px; min-height: 38px; border: 0; padding: 0; background: {{bhs.e.1}}; color: {{bhs.e.2}}; font-weight: 800; font-size: 15px">EN</button><button onClick="{{bhs.keId}}" aria-pressed="{{bhs.i.0}}" aria-label="Bahasa Indonesia" lang="id" style="min-width: 42px; min-height: 38px; border: 0; padding: 0; background: {{bhs.i.1}}; color: {{bhs.i.2}}; font-weight: 800; font-size: 15px">ID</button></div></div><div style="display: flex; gap: 16px; align-items: flex-start"><h1 style="margin: 0; color: var(--acc); font-weight: 900; font-size: clamp(54px, 7.4vw, 104px); line-height: 0.98; letter-spacing: -0.03em">Zamera<br>Studio</h1><div style="writing-mode: vertical-rl; font-size: 17px; font-weight: 800; letter-spacing: 0.04em; margin-top: 12px">Portal kerja tim</div></div></header>
 <main class="tile pintu"><div style="width: min(100%, 460px)">
 <div class="step" style="width: min(100%, 250px); box-sizing: border-box; background: var(--accbg); color: #ffffff; padding: 13px 38px 11px; font-weight: 800; font-size: 18px">{{tab}}</div>
 <div style="background: var(--accbg); padding: 14px"><div style="background: var(--card); padding: clamp(20px, 3vw, 32px); display: flex; flex-direction: column; gap: 18px">

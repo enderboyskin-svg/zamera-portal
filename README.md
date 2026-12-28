@@ -41,6 +41,7 @@ Izin Admin dan Tim bisa diubah owner di halaman Akun. Aturannya dijaga di databa
 
 ## Struktur
 
+- `assets/bahasa.js` kamus Inggris dan Indonesia. Bahasa utama Inggris, pilihan tiap orang disimpan di browsernya
 - `assets/mesin.js` menggambar halaman
 - `assets/gudang.js` login dan sinkronisasi data, termasuk saat dua orang mengubah bersamaan
 - `assets/hal-*.js` isi tiap halaman

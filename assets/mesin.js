@@ -36,7 +36,8 @@ const Mesin = {
     return this.isi(t.slice(0, i), s) + hasil + this.susun(t.slice(re.lastIndex), s);
   },
   gambar() {
-    this.fungsi = []; const baru = document.createElement('template'); baru.innerHTML = this.susun(this.template, this.x.renderVals());
+    this.fungsi = []; const baru = document.createElement('template'); if (this.bhs !== Bahasa.kini) { this.bhs = Bahasa.kini; this.jadi = Bahasa.templat(this.template); }
+    baru.innerHTML = this.susun(this.jadi, { ...this.x.renderVals(), ...Bahasa.nilai() });
     this.samakan(this.akar, baru.content);
     for (const el of this.akar.querySelectorAll('[data-nilai]')) { const v = el.getAttribute('data-nilai'); if (el.value !== v) el.value = v; }
   },

@@ -13,11 +13,11 @@ boleh(k) { return Gudang.boleh(k); }
 keluar() { Gudang.keluar(); }
 gerbang() {
 const ada = this.akunData().users.length > 0, s = this.saya();
-return { bulanIni: Situs.bulan(), tanggalIni: Situs.tanggal(), kunci: !s, terbuka: !!s, adaSaya: !!s, belumAda: !ada, namaSaya: s ? s.nama : '', peranSaya: s ? s.role : '', kelola: !!s && s.role === 'Owner', keluar: () => this.keluar(), bolehUang: this.boleh('uang'), bolehBiaya: this.boleh('biaya'), bolehOrder: this.boleh('order'), bolehTimeline: this.boleh('timeline') };
+return { bulanIni: Situs.bulan(), tanggalIni: Situs.tanggal(), kunci: !s, terbuka: !!s, adaSaya: !!s, belumAda: !ada, namaSaya: s ? s.nama : '', peranSaya: s ? Bahasa.label(s.role) : '', kelola: !!s && s.role === 'Owner', keluar: () => this.keluar(), bolehUang: this.boleh('uang'), bolehBiaya: this.boleh('biaya'), bolehOrder: this.boleh('order'), bolehTimeline: this.boleh('timeline') };
 }
 // Pesan hiu: berganti tiap 5 menit, atau saat hiunya ditekan
-MSG = ['Belum ada KPI bulan ini. Isi dulu di halaman KPI, ya.'];
-HINT = "Aku Bowie. Pilih folder divisi untuk melihat KPI-nya.";
+get MSG() { return [T('Belum ada KPI bulan ini. Isi dulu di halaman KPI, ya.')]; }
+get HINT() { return T("Aku Bowie. Pilih folder divisi untuk melihat KPI-nya."); }
 slot = Math.floor(Date.now() / 300000);
 first = this.slot;
 taps = 0;
@@ -39,11 +39,11 @@ news() {
 let l = null; try { l = JSON.parse(this.raw); } catch (e) {}
 if (!Array.isArray(l)) return this.MSG;
 const out = [];
-['Target studio', 'Enderboy', 'Eira Stone', 'Averis', 'LTK Zamera', 'Anima Ao'].forEach((name, d) => {
+[T('Target studio'), 'Enderboy', 'Eira Stone', 'Averis', 'LTK Zamera', 'Anima Ao'].forEach((name, d) => {
 const x = l.filter((y) => y.d === d && y.tgl.startsWith(Situs.kunci())); if (!x.length) return;
 const n = Math.round(x.reduce((a, y) => a + y.persen, 0) / x.length), low = x.filter((y) => y.persen < 100).sort((a, b) => a.persen - b.persen)[0];
-out.push(name + ' ' + n + '%.' + (low ? ' Kejar ' + (low.judul.length > 34 ? low.judul.slice(0, 32).replace(/\s+\S*$/, '') + '...' : low.judul) + '.' : ' Semuanya beres!'));
-if (!d) x.forEach((y) => { const h = (y.desk || '').match(/^Hasil sementara (.+)\.$/); if (h && y.target && y.persen < 100 && y.judul.length < 26) out.push(y.judul + ' ' + h[1] + ' dari ' + y.target + '.'); });
+const j = low ? Bahasa.judul(low.judul) : ''; out.push(low ? T('{0} {1}%. Kejar {2}.', name, n, j.length > 34 ? j.slice(0, 32).replace(/\s+\S*$/, '') + '...' : j) : T('{0} {1}%. Semuanya beres!', name, n));
+if (!d) x.forEach((y) => { const h = (y.desk || '').match(/^Hasil sementara (.+)\.$/); if (h && y.target && y.persen < 100 && y.judul.length < 26) out.push(T('{0} {1} dari {2}.', Bahasa.judul(y.judul), h[1], y.target)); });
 });
 return out.length ? out : this.MSG;
 }
@@ -52,15 +52,15 @@ const n = this.slot - this.first + this.taps;
 const msg = this.news();
 const bubble = this.HINT && n === 0 ? this.HINT : msg[(this.slot + this.taps) % msg.length];
 const flipNight = () => { this.night = !this.night; try { Gudang.setItem('zamera-malam', this.night ? '1' : '0'); } catch (e) {} this.forceUpdate(); };
-return { ...this.gerbang(), ...this.page(), theme: this.night ? 'night' : 'day', nightOn: this.night, sunOff: !this.night, nightText: this.night ? 'Mode siang' : 'Mode malam', flipNight, bubble, next: () => { this.taps += 1; this.forceUpdate(); } };
+return { ...this.gerbang(), ...this.page(), theme: this.night ? 'night' : 'day', nightOn: this.night, sunOff: !this.night, nightText: this.night ? T('Mode siang') : T('Mode malam'), flipNight, bubble, next: () => { this.taps += 1; this.forceUpdate(); } };
 }
 KEY = 'zamera-kpi-1';
 // Isi awal dari sheet Desember: [id, divisi, judul, deskripsi, target, persen, kategori, PIC, tenggat]
 SEED = [];
 DIVS = [['Zamera Studio', '#5F3CC4', '#35197F', '#fff'], ['Enderboy', 'var(--coal1)', 'var(--coal2)', '#fff'], ['Eira Stone', '#78A6EA', '#2C5797', '#111014'], ['Averis', '#BDA5F5', '#8664D6', '#111014'], ['LTK Zamera', '#F5A66B', '#CC6C2B', '#111014'], ['Anima Ao', '#B59A84', '#5A4536', '#111014']];
 CATS = { Penjualan: ['#8E2F45', '#fff'], Akun: ['var(--accbg)', '#fff'], Tampilan: ['#C9B3A0', '#111014'], Service: ['#7FA6E0', '#111014'], Konten: ['#F2A66E', '#111014'], Klien: ['var(--coal)', '#fff'], Riset: ['#B9A3F0', '#111014'] };
-BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-state = { m: Math.max(0, Situs.selisih()), div: null, open: null, mode: 'bulan', who: 'Semua', form: null, sure: false, saved: '', items: this.load() };
+get BLN() { return Situs.BLN; }
+state = { m: Math.max(0, Situs.selisih()), div: null, open: null, mode: 'bulan', who: 'Semua', form: null, salin: null, sure: false, saved: '', items: this.load() };
 onStore() { this.setState({ items: this.load() }); }
 load() {
 try { const v = JSON.parse(Gudang.getItem(this.KEY)); if (Array.isArray(v)) return v; } catch (e) {}
@@ -76,54 +76,70 @@ name(m) { const [y, b] = this.ym(m); return this.BLN[b] + ' ' + y; }
 pre(m) { const [y, b] = this.ym(m); return y + '-' + String(b + 1).padStart(2, '0'); }
 last(m) { const [y, b] = this.ym(m); return new Date(y, b + 1, 0).getDate(); }
 of(d, m) { return this.state.items.filter((x) => x.d === d && x.tgl.startsWith(this.pre(m))).sort((a, b) => (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.id - b.id)); }
-color(k) { return this.CATS[k] || ['#8F909B', '#111014']; }
-info(l) { return l.length ? l.filter((x) => x.persen >= 100).length + ' dari ' + l.length + ' KPI selesai' : 'Belum ada KPI'; }
+color(k) { return this.CATS[Bahasa.asli(k || '')] || ['#8F909B', '#111014']; }
+info(l) { return l.length ? T('{0} dari {1} KPI selesai', l.filter((x) => x.persen >= 100).length, l.length) : T('Belum ada KPI'); }
+pendek(l) { return l.length ? T('{0} dari {1} selesai', l.filter((x) => x.persen >= 100).length, l.length) : T('Belum ada KPI'); }
 avg(l) { return l.length ? Math.round(l.reduce((a, x) => a + x.persen, 0) / l.length) + '%' : ''; }
 week(x) { const [y, b] = this.ym(this.state.m); const off = (new Date(y, b, 1).getDay() + 6) % 7; return Math.floor((+x.tgl.slice(8) - 1 + off) / 7); }
+// Isi formulir memakai bahasa yang sedang dipilih
+isiForm(x) { return { ...x, judul: Bahasa.judul(x.judul), desk: Bahasa.desk(x.desk), kat: Bahasa.label(x.kat || '') }; }
+// Salinan mulai dari nol. Hasil hitungan otomatis milik KPI lama tidak ikut
+bersih({ base, was, ...x }) { return { ...this.isiForm(x), persen: 0, desk: (x.desk || '').startsWith('Hasil sementara') ? '' : x.desk || '' }; }
+salin(l, d, m) { let id = Date.now(); return l.map(({ base, was, ...x }) => ({ ...x, id: id++, d, persen: 0, desk: (x.desk || '').startsWith('Hasil sementara') ? '' : x.desk || '', tgl: this.pre(m) + '-' + String(Math.min(+x.tgl.slice(8), this.last(m))).padStart(2, '0') })); }
+// Duplikat satu folder ke divisi atau bulan lain
+salinan(d, m, all, go) {
+const C = this.state.salin, isi = C ? this.of(C.d, C.m).length : 0, ubah = (k) => (e) => this.setState({ salin: { ...this.state.salin, [k]: +e.target.value, err: '' } });
+return { salinOn: !!C && !this.state.form, bukaSalin: () => go({ salin: { d, m: m + 1, err: '' }, open: null }), tutupSalin: () => go({}),
+s: { d, m, err: '', ...C, judul: T('Duplikat folder {0}, {1}', this.DIVS[d][0], this.name(m)), tombol: T('Buat {0} salinan', all.length), info: !C || (C.d === d && C.m === m) ? '' : isi ? T('Folder tujuan sudah berisi {0} KPI. Salinannya ditambahkan di situ.', isi) : T('Folder tujuan masih kosong.'), setD: ubah('d'), setM: ubah('m') },
+divisi: this.DIVS.map((v, i) => ({ v: i, t: v[0] })), bulan: Array.from({ length: m + 13 }, (_, i) => ({ v: i, t: this.name(i) })),
+simpanSalin: () => { if (C.d === d && C.m === m) { this.setState({ salin: { ...C, err: T('Pilih folder atau bulan yang berbeda.') } }); return; } this.put([...this.state.items, ...this.salin(all, C.d, C.m)], { salin: null, div: C.d, m: C.m, who: 'Semua', open: null, saved: T('{0} KPI disalin ke sini', all.length) }); } };
+}
 page() {
-const S = this.state, m = S.m, F = S.form, go = (o) => this.setState({ saved: '', ...o });
+const S = this.state, m = S.m, F = S.form, go = (o) => this.setState({ saved: '', salin: null, ...o });
 const folders = this.DIVS.map(([name, c, dark, t], d) => {
 const l = this.of(d, m), todo = l.filter((x) => x.persen < 100).sort((a, b) => a.persen - b.persen), p = [...todo, ...l.filter((x) => x.persen >= 100)];
-const tx = (x) => (x ? x.persen + '% ' + x.judul : '');
-return { name, c, dark, t, avg: this.avg(l), info: this.info(l), has: l.length ? 1 : 0, short: this.info(l).replace(' KPI selesai', ' selesai'), p1: tx(p[1]), p2: tx(p[0]), open: () => go({ div: d, open: null, who: 'Semua', form: null }) };
+const tx = (x) => (x ? x.persen + '% ' + Bahasa.judul(x.judul) : '');
+return { name, c, dark, t, avg: this.avg(l), info: this.info(l), has: l.length ? 1 : 0, short: this.pendek(l), p1: tx(p[1]), p2: tx(p[0]), open: () => go({ div: d, open: null, who: 'Semua', form: null }) };
 });
 const left = folders.filter((f) => !f.has).length;
 const d = S.div === null ? 0 : S.div, all = this.of(d, m), names = [...new Set(all.map((x) => x.pic).filter(Boolean))].sort();
 const who = names.includes(S.who) ? S.who : 'Semua', list = all.filter((x) => who === 'Semua' || x.pic === who);
-const rows = (l) => l.map((x, i) => { const [c, t] = this.color(x.kat), on = S.open === x.id; return { ...x, c, t, on, cls: (on ? 'on' : '') + (i ? '' : ' first'), delay: Math.min(i, 12) * 35 + 'ms', desk: x.desk || 'Belum ada deskripsi.', target: x.target || 'Belum diisi', pic: x.pic || 'Belum diisi', kat: x.kat || 'Belum diisi',
+const rows = (l) => l.map((x, i) => { const [c, t] = this.color(x.kat), on = S.open === x.id; return { ...x, judul: Bahasa.judul(x.judul), c, t, on, cls: (on ? 'on' : '') + (i ? '' : ' first'), delay: Math.min(i, 12) * 35 + 'ms', desk: Bahasa.desk(x.desk) || T('Belum ada deskripsi.'), target: x.target || T('Belum diisi'), pic: x.pic || T('Belum diisi'), kat: Bahasa.label(x.kat) || T('Belum diisi'),
 tgl: +x.tgl.slice(8) + ' ' + this.name(m), meta: (x.pic ? x.pic + ', ' : '') + +x.tgl.slice(8) + ' ' + this.BLN[this.ym(m)[1]].slice(0, 3),
-toggle: () => go({ open: on ? null : x.id }), slide: (e) => this.put(S.items.map((y) => (y.id === x.id ? { ...y, persen: +e.target.value } : y)), {}), edit: () => go({ form: { ...x }, sure: false }) }; });
-let groups = list.length ? [{ name: 'Semua KPI ' + this.name(m), rows: rows(list) }] : [];
+toggle: () => go({ open: on ? null : x.id }), slide: (e) => this.put(S.items.map((y) => (y.id === x.id ? { ...y, persen: +e.target.value } : y)), {}), edit: () => go({ form: this.isiForm(x), sure: false }), gandakan: () => go({ form: { ...this.bersih(x), id: undefined }, sure: false }) }; });
+let groups = list.length ? [{ name: T('Semua KPI {0}', this.name(m)), rows: rows(list) }] : [];
 if (S.mode === 'minggu') {
 const off = (new Date(...this.ym(m), 1).getDay() + 6) % 7, end = this.last(m);
-groups = [0, 1, 2, 3, 4, 5].map((w) => { const l = list.filter((x) => this.week(x) === w), a = Math.max(1, w * 7 - off + 1), b = Math.min(end, w * 7 - off + 7); return { name: 'Minggu ' + (w + 1) + ', ' + a + ' sampai ' + b + ' ' + this.BLN[this.ym(m)[1]] + ' (' + this.info(l) + ')', rows: rows(l) }; }).filter((g) => g.rows.length);
+groups = [0, 1, 2, 3, 4, 5].map((w) => { const l = list.filter((x) => this.week(x) === w), a = Math.max(1, w * 7 - off + 1), b = Math.min(end, w * 7 - off + 7); return { name: T('Minggu {0}, {1} sampai {2} {3} ({4})', w + 1, a, b, this.BLN[this.ym(m)[1]], this.info(l)), rows: rows(l) }; }).filter((g) => g.rows.length);
 }
 const tab = (name, on, pick) => ({ name, on, pick, line: on ? 'var(--acc)' : 'transparent', fg: on ? 'var(--acc)' : 'var(--ink)' });
 const set = {}; ['judul', 'desk', 'target', 'tgl', 'kat', 'pic', 'persen'].forEach((k) => { set[k] = (e) => this.setState({ form: { ...this.state.form, [k]: k === 'persen' ? +e.target.value : e.target.value, err: '' } }); });
 const [fc, ft] = this.color(F && F.kat);
 const move = (n) => go({ m: n, open: null, form: null });
 const z = this.of(0, m), za = z.length ? z.reduce((a, x) => a + x.persen, 0) / z.length : 0, low = z.filter((x) => x.persen < 100).sort((a, b) => a.persen - b.persen).slice(0, 3);
-const hub = { ...folders[0], blocks: Array.from({ length: 10 }, (_, i) => ({ o: i < Math.floor(za / 10) ? 1 : 0.25 })), todo: low.length ? 'Paling perlu dikejar: ' + low.map((x) => x.judul + ' (' + x.persen + '%)').join(', ') : z.length ? 'Semua target studio tercapai' : 'Tekan untuk mengisi target studio bulan ini' };
-return { hub, folders: folders.slice(1), home: S.div === null, inside: S.div !== null, listOn: !F, formOn: !!F, empty: !all.length, groups,
-note: left ? left + ' divisi belum punya KPI bulan ini' : 'Semua divisi sudah punya KPI bulan ini',
+const hub = { ...folders[0], blocks: Array.from({ length: 10 }, (_, i) => ({ o: i < Math.floor(za / 10) ? 1 : 0.25 })), todo: low.length ? T('Paling perlu dikejar: {0}', low.map((x) => Bahasa.judul(x.judul) + ' (' + x.persen + '%)').join(', ')) : z.length ? T('Semua target studio tercapai') : T('Tekan untuk mengisi target studio bulan ini') };
+return { hub, folders: folders.slice(1), home: S.div === null, inside: S.div !== null, listOn: !F && !S.salin, formOn: !!F, adaIsi: !!all.length && !F && !S.salin, empty: !all.length, ...this.salinan(d, m, all, go), groups,
+note: left ? T('{0} divisi belum punya KPI bulan ini', left) : T('Semua divisi sudah punya KPI bulan ini'),
 monthName: this.name(m), prevName: this.name(m - 1), noPrev: m === 0, prevDim: m === 0 ? 0.3 : 1, prev: () => m > 0 && move(m - 1), nextMonth: () => move(m + 1),
-div: { name: this.DIVS[d][0], info: this.info(all) + (all.length ? ', rata-rata ' + this.avg(all) : '') }, saved: S.saved ? '. ' + S.saved : '',
+div: { name: this.DIVS[d][0], info: this.info(all) + (all.length ? T(', rata-rata {0}', this.avg(all)) : '') }, saved: S.saved ? '. ' + S.saved : '',
 back: () => go({ div: null, form: null, open: null }),
-modes: [tab('Bulanan', S.mode === 'bulan', () => go({ mode: 'bulan' })), tab('Mingguan', S.mode === 'minggu', () => go({ mode: 'minggu' }))],
-who: names.length > 1 ? ['Semua', ...names].map((n) => tab(n === 'Semua' ? 'Semua PIC' : n, n === who, () => go({ who: n }))) : [],
-cats: [...new Set([...Object.keys(this.CATS), ...S.items.map((x) => x.kat).filter(Boolean)])], pics: [...new Set(S.items.map((x) => x.pic).filter(Boolean))].sort(),
-f: { judul: '', desk: '', target: '', tgl: '', kat: '', pic: '', persen: 0, ...F, err: (F && F.err) || '', c: fc, t: ft, old: !!(F && F.id), tab: (F && F.judul) || 'Judul KPI', head: (F && F.id ? 'Ubah KPI ' : 'KPI baru untuk ') + this.DIVS[d][0], delText: S.sure ? 'Ya, hapus KPI ini' : 'Hapus KPI' }, set,
+modes: [tab(T('Bulanan'), S.mode === 'bulan', () => go({ mode: 'bulan' })), tab(T('Mingguan'), S.mode === 'minggu', () => go({ mode: 'minggu' }))],
+who: names.length > 1 ? ['Semua', ...names].map((n) => tab(n === 'Semua' ? T('Semua PIC') : n, n === who, () => go({ who: n }))) : [],
+cats: [...new Set([...Object.keys(this.CATS), ...S.items.map((x) => x.kat).filter(Boolean)])].map((x) => Bahasa.label(x)), pics: [...new Set(S.items.map((x) => x.pic).filter(Boolean))].sort(),
+f: { judul: '', desk: '', target: '', tgl: '', kat: '', pic: '', persen: 0, ...F, err: (F && F.err) || '', c: fc, t: ft, old: !!(F && F.id), tab: (F && F.judul) || T('Judul KPI'), head: T(F && F.id ? 'Ubah KPI {0}' : 'KPI baru untuk {0}', this.DIVS[d][0]), delText: S.sure ? T('Ya, hapus KPI ini') : T('Hapus KPI') }, set,
 add: () => go({ form: { judul: '', desk: '', target: '', persen: 0, kat: '', pic: '', tgl: this.pre(m) + '-' + this.last(m) }, sure: false }),
 cancel: () => go({ form: null, sure: false }),
-copy: () => { let id = Date.now(); this.put([...S.items, ...this.of(d, m - 1).map((x) => ({ ...x, id: id++, persen: 0, desk: x.desk.startsWith('Hasil sementara') ? '' : x.desk, tgl: this.pre(m) + '-' + String(Math.min(+x.tgl.slice(8), this.last(m))).padStart(2, '0') }))], { saved: 'KPI ' + this.name(m - 1) + ' disalin' }); },
+copy: () => this.put([...S.items, ...this.salin(this.of(d, m - 1), d, m)], { saved: T('KPI {0} disalin', this.name(m - 1)) }),
 save: () => {
-const err = !F.judul.trim() ? 'Judul KPI belum diisi.' : !F.pic.trim() ? 'PIC belum diisi.' : !/^\d{4}-\d\d-\d\d$/.test(F.tgl) ? 'Tenggat belum diisi.' : F.tgl < '2026-12-01' ? 'Tenggat paling awal 1 Desember 2026.' : '';
+const err = !F.judul.trim() ? T('Judul KPI belum diisi.') : !F.pic.trim() ? T('PIC belum diisi.') : !/^\d{4}-\d\d-\d\d$/.test(F.tgl) ? T('Tenggat belum diisi.') : F.tgl < '2026-12-01' ? T('Tenggat paling awal 1 Desember 2026.') : '';
 if (err) { this.setState({ form: { ...F, err } }); return; }
-const id = F.id || Date.now(), v = { id, d, judul: F.judul.trim(), desk: F.desk.trim(), target: F.target.trim(), persen: F.persen, kat: F.kat.trim(), pic: F.pic.trim(), tgl: F.tgl };
+const id = F.id || Date.now(), lama = S.items.find((x) => x.id === F.id), v = { id, d, judul: Bahasa.judulAsli(F.judul), desk: Bahasa.deskAsli(F.desk), target: F.target.trim(), persen: F.persen, kat: Bahasa.asli(F.kat.trim()), pic: F.pic.trim(), tgl: F.tgl };
+// Angka awal omzet disimpan supaya order tidak terhitung dua kali
+if (lama && lama.base !== undefined && lama.desk === v.desk && lama.judul === v.judul) v.base = lama.base;
 const [y, b] = F.tgl.split('-').map(Number);
-this.put(F.id ? S.items.map((x) => (x.id === id ? v : x)) : [...S.items, v], { form: null, open: id, who: 'Semua', m: (y - 2026) * 12 + b - 12, saved: 'KPI disimpan' });
+this.put(F.id ? S.items.map((x) => (x.id === id ? v : x)) : [...S.items, v], { form: null, open: id, who: 'Semua', m: (y - 2026) * 12 + b - 12, saved: T('KPI disimpan') });
 },
-del: () => (S.sure ? this.put(S.items.filter((x) => x.id !== F.id), { form: null, sure: false, saved: 'KPI dihapus' }) : this.setState({ sure: true })) };
+del: () => (S.sure ? this.put(S.items.filter((x) => x.id !== F.id), { form: null, sure: false, saved: T('KPI dihapus') }) : this.setState({ sure: true })) };
 }
 }
 const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box-sizing: border-box; background: var(--bg); color: var(--ink); font-family: 'Noto Sans', system-ui, sans-serif; font-size: 16px; line-height: 1.5">
@@ -131,7 +147,7 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 <sc-if value="{{terbuka}}">
 <header style="max-width: 1120px; margin: 0 auto; box-sizing: border-box; padding: 16px 24px 0">
 <div style="display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: space-between; align-items: center">
-<div style="display: flex; align-items: center; gap: 18px"><a href="portal.html" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; font-weight: 800; font-size: 18px"><svg aria-hidden="true" viewBox="0 0 12 12" width="24" height="24"><path fill="var(--acc)" d="M5 0h2v1h2v2h2v2h1v2h-1v5H7V8H5v4H1V7H0V5h1V3h2V1h2z"></path></svg>Kembali ke portal</a><button onClick="{{flipNight}}" aria-label="{{nightText}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 44px; min-height: 44px; padding: 0 0; border: 3px solid var(--acc); background: transparent; font-weight: 800; font-size: 16px"><sc-if value="{{sunOff}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="var(--acc)" d="M4 0h2v1H5v1H4v3h1v1h1v1h3V6h1v2H9v1H8v1H3V9H2V8H1V7H0V3h1V2h1V1h2z"></path></svg></sc-if><sc-if value="{{nightOn}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="#F2A66E" d="M3 3h4v4H3zM4 0h2v2H4zM4 8h2v2H4zM0 4h2v2H0zM8 4h2v2H8zM1 1h1v1H1zM8 1h1v1H8zM1 8h1v1H1zM8 8h1v1H8z"></path></svg></sc-if></button></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px"><a href="portal.html" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; font-weight: 800; font-size: 18px"><svg aria-hidden="true" viewBox="0 0 12 12" width="24" height="24"><path fill="var(--acc)" d="M5 0h2v1h2v2h2v2h1v2h-1v5H7V8H5v4H1V7H0V5h1V3h2V1h2z"></path></svg>Kembali ke portal</a><button onClick="{{flipNight}}" aria-label="{{nightText}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 44px; min-height: 44px; padding: 0 0; border: 3px solid var(--acc); background: transparent; font-weight: 800; font-size: 16px"><sc-if value="{{sunOff}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="var(--acc)" d="M4 0h2v1H5v1H4v3h1v1h1v1h3V6h1v2H9v1H8v1H3V9H2V8H1V7H0V3h1V2h1V1h2z"></path></svg></sc-if><sc-if value="{{nightOn}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="#F2A66E" d="M3 3h4v4H3zM4 0h2v2H4zM4 8h2v2H4zM0 4h2v2H0zM8 4h2v2H8zM1 1h1v1H1zM8 1h1v1H8zM1 8h1v1H1zM8 8h1v1H8z"></path></svg></sc-if></button><div role="group" aria-label="Bahasa" style="display: inline-flex; border: 3px solid var(--acc)"><button onClick="{{bhs.keEn}}" aria-pressed="{{bhs.e.0}}" aria-label="English" lang="en" style="min-width: 42px; min-height: 38px; border: 0; padding: 0; background: {{bhs.e.1}}; color: {{bhs.e.2}}; font-weight: 800; font-size: 15px">EN</button><button onClick="{{bhs.keId}}" aria-pressed="{{bhs.i.0}}" aria-label="Bahasa Indonesia" lang="id" style="min-width: 42px; min-height: 38px; border: 0; padding: 0; background: {{bhs.i.1}}; color: {{bhs.i.2}}; font-weight: 800; font-size: 15px">ID</button></div></div>
 <nav aria-label="Ruang" style="display: flex; flex-wrap: wrap; gap: 4px; margin-left: -12px"><a href="kpi.html" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; font-weight: 800; color: var(--acc); border-bottom: 3px solid var(--acc)">KPI</a><a href="order.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Order</a><a href="timeline.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Timeline harian</a><a href="target.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Target</a><a href="brief.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Brief pekerjaan</a><a href="tahunan.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Target 1 tahun</a></nav>
 </div>
 <div style="margin-top: 28px; display: flex; flex-wrap: wrap; gap: 0 24px; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid var(--ink)">
@@ -178,8 +194,20 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 <button onClick="{{nextMonth}}" aria-label="Bulan berikutnya" style="width: 48px; height: 48px; border: 4px solid var(--acc); background: transparent; padding: 0"><svg aria-hidden="true" viewBox="0 0 8 8" width="24" height="24" style="margin: 0 auto"><path fill="var(--acc)" d="M3 0H1v2h1v1h1v2H2v1H1v2h2V7h1V6h1V5h1V3H5V2H4V1H3z"></path></svg></button></div></div>
 <div class="masuk" style="margin-top: 28px; display: flex; flex-wrap: wrap; gap: 14px 24px; justify-content: space-between; align-items: flex-end">
 <div><h2 style="margin: 0; font-weight: 900; font-size: 44px; line-height: 1.1; letter-spacing: -0.02em">{{div.name}}</h2><div aria-live="polite" style="margin-top: 6px; font-size: 18px">{{div.info}}{{saved}}</div></div>
-<button onClick="{{add}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #fff">Tambah KPI</button>
+<div style="display: flex; flex-wrap: wrap; gap: 12px"><sc-if value="{{adaIsi}}"><button onClick="{{bukaSalin}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: transparent; color: var(--ink)">Duplikat folder</button></sc-if><button onClick="{{add}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #fff">Tambah KPI</button></div>
 </div>
+<sc-if value="{{salinOn}}">
+<section class="masuk" style="margin-top: 28px; border: 5px solid var(--acc); background: var(--card); padding: clamp(18px, 3vw, 32px); display: flex; flex-direction: column; gap: 20px">
+<div><h3 style="margin: 0; font-weight: 800; font-size: 24px; line-height: 1.3">{{s.judul}}</h3><p style="margin: 6px 0 0; font-size: 17px">Salinannya mulai dari 0%. Folder asli tidak berubah.</p></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 20px">
+<div><label for="s-div" style="display: block; font-weight: 600; margin-bottom: 6px">Ke folder</label><select id="s-div" class="fld" value="{{s.d}}" onChange="{{s.setD}}"><sc-for list="{{divisi}}" as="v"><option value="{{v.v}}">{{v.t}}</option></sc-for></select></div>
+<div><label for="s-bulan" style="display: block; font-weight: 600; margin-bottom: 6px">Bulan</label><select id="s-bulan" class="fld" value="{{s.m}}" onChange="{{s.setM}}"><sc-for list="{{bulan}}" as="v"><option value="{{v.v}}">{{v.t}}</option></sc-for></select></div>
+</div>
+<div aria-live="polite">{{s.info}}</div>
+<div role="alert" style="font-weight: 800; color: var(--err)">{{s.err}}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end"><button onClick="{{tutupSalin}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: transparent; color: var(--ink)">Batal</button><button onClick="{{simpanSalin}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #fff">{{s.tombol}}</button></div>
+</section>
+</sc-if>
 <sc-if value="{{listOn}}">
 <div style="margin-top: 22px; display: flex; flex-wrap: wrap; gap: 12px 28px">
 <div role="group" aria-label="Tampilan" style="display: flex"><sc-for list="{{modes}}" as="m"><button aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="border: 0; border-bottom: 4px solid {{m.line}}; background: none; min-height: 44px; padding: 0 14px; font-weight: 800; font-size: 17px; color: {{m.fg}}">{{m.name}}</button></sc-for></div>
@@ -198,7 +226,7 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 <div style="flex: 2 1 300px"><p style="margin: 0; font-size: 18px; max-width: 60ch">{{r.desk}}</p>
 <label style="display: block; margin-top: 18px; font-weight: 800">Progres {{r.persen}}%<input type="range" min="0" max="100" value="{{r.persen}}" onChange="{{r.slide}}" style="accent-color: {{r.t}}"></label></div>
 <dl style="flex: 1 1 240px; margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 18px; align-content: start"><dt style="font-weight: 800">Target</dt><dd style="margin: 0">{{r.target}}</dd><dt style="font-weight: 800">Kategori</dt><dd style="margin: 0">{{r.kat}}</dd><dt style="font-weight: 800">PIC</dt><dd style="margin: 0">{{r.pic}}</dd><dt style="font-weight: 800">Tenggat</dt><dd style="margin: 0">{{r.tgl}}</dd></dl>
-<button onClick="{{r.edit}}" style="flex: none; align-self: flex-end; font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 0; background: #fff; color: #111014">Ubah KPI</button>
+<div style="flex: none; align-self: flex-end; display: flex; flex-wrap: wrap; gap: 12px"><button onClick="{{r.gandakan}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 16px; border: 4px solid {{r.t}}; background: transparent; color: {{r.t}}">Duplikat KPI</button><button onClick="{{r.edit}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 0; background: #fff; color: #111014">Ubah KPI</button></div>
 </div></div></div>
 <div class="lip" style="background: {{r.c}}"></div>
 </div></div>
@@ -223,7 +251,7 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 </div>
 <div><label for="f-persen" style="display: block; font-weight: 600; margin-bottom: 6px">Progres {{f.persen}}%</label><input id="f-persen" type="range" min="0" max="100" value="{{f.persen}}" onChange="{{set.persen}}" style="accent-color: var(--acc)"></div>
 <div role="alert" style="font-weight: 800; color: var(--err)">{{f.err}}</div>
-<div style="display: flex; flex-wrap: wrap; gap: 12px"><button onClick="{{save}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #fff">Simpan KPI</button><button onClick="{{cancel}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: transparent; color: var(--ink)">Batal</button><sc-if value="{{f.old}}"><button onClick="{{del}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--err); background: transparent; color: var(--err); margin-left: auto">{{f.delText}}</button></sc-if></div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px"><sc-if value="{{f.old}}"><button onClick="{{del}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--err); background: transparent; color: var(--err)">{{f.delText}}</button></sc-if><div style="margin-left: auto; display: flex; flex-wrap: wrap; gap: 12px"><button onClick="{{cancel}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: transparent; color: var(--ink)">Batal</button><button onClick="{{save}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #fff">Simpan KPI</button></div></div>
 </div></div></div>
 </sc-if>
 </sc-if>

@@ -76,8 +76,8 @@ const Gudang = {
       this.kabar('');
     } catch (e) {
       if (e.status === 401) { this.simpanSesi(null); location.replace('index.html'); }
-      else if (e.status >= 400 && e.status < 500) { for (const k of Object.keys(this.sini)) { if (this.server[k]) this.sini[k] = this.salin(this.server[k].isi); else delete this.sini[k]; } this.kabar(e.message, true); this.beriTahu(); }
-      else { this.kabar('Belum tersimpan, koneksi terputus. Dicoba lagi otomatis.'); this.tunda = setTimeout(() => this.kirim(), 4000); }
+      else if (e.status >= 400 && e.status < 500) { for (const k of Object.keys(this.sini)) { if (this.server[k]) this.sini[k] = this.salin(this.server[k].isi); else delete this.sini[k]; } this.kabar(T(e.message), true); this.beriTahu(); }
+      else { this.kabar(T('Belum tersimpan, koneksi terputus. Dicoba lagi otomatis.')); this.tunda = setTimeout(() => this.kirim(), 4000); }
     }
     this.mengirim = false; if (this.lagi) { this.lagi = false; this.kirim(); }
   },
@@ -118,7 +118,7 @@ const Gudang = {
   },
 };
 const Situs = {
-  BLN: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'], HARI: ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'],
+  get BLN() { return ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'].map((x) => T(x)); }, get HARI() { return ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'].map((x) => T(x)); },
   kunci(t = new Date()) { return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); },
   hariIni(t = new Date()) { return this.kunci(t) + '-' + String(t.getDate()).padStart(2, '0'); },
   selisih() { const t = new Date(); return (t.getFullYear() - 2026) * 12 + t.getMonth() - 11; }, // bulan sejak Desember 2026
@@ -135,7 +135,7 @@ const Situs = {
     const siap = Gudang.siap(), pesan = (t) => { document.getElementById('akar').textContent = t; };
     if (!terbuka) {
       if (!siap || !Gudang.sesi) { location.replace('index.html'); return; }
-      try { await Gudang.muat(); } catch (e) { if (e.status === 401 || e.status === 403 || e.status === 400) { Gudang.simpanSesi(null); location.replace('index.html'); } else { pesan('Belum bisa terhubung ke database. Cek internet, lalu muat ulang halaman ini.'); } return; }
+      try { await Gudang.muat(); } catch (e) { if (e.status === 401 || e.status === 403 || e.status === 400) { Gudang.simpanSesi(null); location.replace('index.html'); } else { pesan(T('Belum bisa terhubung ke database. Cek internet, lalu muat ulang halaman ini.')); } return; }
       if (!Gudang.keadaan.saya) { Gudang.simpanSesi(null); location.replace('index.html'); return; }
       const ulang = async () => { if (document.hidden) return; try { if (await Gudang.muat()) { if (!Gudang.keadaan.saya) { Gudang.keluar(); return; } Gudang.beriTahu(); } if (Gudang.menunggu() && !Gudang.mengirim) Gudang.kirim(); } catch (e) { if (e.status === 401) { Gudang.simpanSesi(null); location.replace('index.html'); } } };
       setInterval(ulang, 5000); document.addEventListener('visibilitychange', ulang);

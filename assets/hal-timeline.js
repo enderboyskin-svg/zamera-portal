@@ -13,11 +13,11 @@ boleh(k) { return Gudang.boleh(k); }
 keluar() { Gudang.keluar(); }
 gerbang() {
 const ada = this.akunData().users.length > 0, s = this.saya();
-return { bulanIni: Situs.bulan(), tanggalIni: Situs.tanggal(), kunci: !s, terbuka: !!s, adaSaya: !!s, belumAda: !ada, namaSaya: s ? s.nama : '', peranSaya: s ? s.role : '', kelola: !!s && s.role === 'Owner', keluar: () => this.keluar(), bolehUang: this.boleh('uang'), bolehBiaya: this.boleh('biaya'), bolehOrder: this.boleh('order'), bolehTimeline: this.boleh('timeline') };
+return { bulanIni: Situs.bulan(), tanggalIni: Situs.tanggal(), kunci: !s, terbuka: !!s, adaSaya: !!s, belumAda: !ada, namaSaya: s ? s.nama : '', peranSaya: s ? Bahasa.label(s.role) : '', kelola: !!s && s.role === 'Owner', keluar: () => this.keluar(), bolehUang: this.boleh('uang'), bolehBiaya: this.boleh('biaya'), bolehOrder: this.boleh('order'), bolehTimeline: this.boleh('timeline') };
 }
 // Pesan hiu: berganti tiap 5 menit, atau saat hiunya ditekan
-MSG = ['Belum ada KPI bulan ini. Isi dulu di halaman KPI, ya.'];
-HINT = "Aku Bowie. Tekan Make Timeline, aku bantu susun jamnya.";
+get MSG() { return [T('Belum ada KPI bulan ini. Isi dulu di halaman KPI, ya.')]; }
+get HINT() { return T("Aku Bowie. Tekan Make Timeline, aku bantu susun jamnya."); }
 slot = Math.floor(Date.now() / 300000);
 first = this.slot;
 taps = 0;
@@ -39,11 +39,11 @@ news() {
 let l = null; try { l = JSON.parse(this.raw); } catch (e) {}
 if (!Array.isArray(l)) return this.MSG;
 const out = [];
-['Target studio', 'Enderboy', 'Eira Stone', 'Averis', 'LTK Zamera', 'Anima Ao'].forEach((name, d) => {
+[T('Target studio'), 'Enderboy', 'Eira Stone', 'Averis', 'LTK Zamera', 'Anima Ao'].forEach((name, d) => {
 const x = l.filter((y) => y.d === d && y.tgl.startsWith(Situs.kunci())); if (!x.length) return;
 const n = Math.round(x.reduce((a, y) => a + y.persen, 0) / x.length), low = x.filter((y) => y.persen < 100).sort((a, b) => a.persen - b.persen)[0];
-out.push(name + ' ' + n + '%.' + (low ? ' Kejar ' + (low.judul.length > 34 ? low.judul.slice(0, 32).replace(/\s+\S*$/, '') + '...' : low.judul) + '.' : ' Semuanya beres!'));
-if (!d) x.forEach((y) => { const h = (y.desk || '').match(/^Hasil sementara (.+)\.$/); if (h && y.target && y.persen < 100 && y.judul.length < 26) out.push(y.judul + ' ' + h[1] + ' dari ' + y.target + '.'); });
+const j = low ? Bahasa.judul(low.judul) : ''; out.push(low ? T('{0} {1}%. Kejar {2}.', name, n, j.length > 34 ? j.slice(0, 32).replace(/\s+\S*$/, '') + '...' : j) : T('{0} {1}%. Semuanya beres!', name, n));
+if (!d) x.forEach((y) => { const h = (y.desk || '').match(/^Hasil sementara (.+)\.$/); if (h && y.target && y.persen < 100 && y.judul.length < 26) out.push(T('{0} {1} dari {2}.', Bahasa.judul(y.judul), h[1], y.target)); });
 });
 return out.length ? out : this.MSG;
 }
@@ -52,13 +52,13 @@ const n = this.slot - this.first + this.taps;
 const msg = this.news();
 const bubble = this.HINT && n === 0 ? this.HINT : msg[(this.slot + this.taps) % msg.length];
 const flipNight = () => { this.night = !this.night; try { Gudang.setItem('zamera-malam', this.night ? '1' : '0'); } catch (e) {} this.forceUpdate(); };
-return { ...this.gerbang(), ...this.page(), theme: this.night ? 'night' : 'day', nightOn: this.night, sunOff: !this.night, nightText: this.night ? 'Mode siang' : 'Mode malam', flipNight, bubble, next: () => { this.taps += 1; this.forceUpdate(); } };
+return { ...this.gerbang(), ...this.page(), theme: this.night ? 'night' : 'day', nightOn: this.night, sunOff: !this.night, nightText: this.night ? T('Mode siang') : T('Mode malam'), flipNight, bubble, next: () => { this.taps += 1; this.forceUpdate(); } };
 }
 KEY = 'zamera-timeline-2';
-DIVS = [['Eira Stone', '#78A6EA', '#121015', '', /\beira(\s*stone)?\b/i], ['Enderboy', 'var(--coal1)', '#ffffff', '', /\bender\s*boy\b/i], ['LTK', '#F5A66B', '#121015', '', /\bltk(\s*zamera)?\b/i], ['Averis', '#BDA5F5', '#121015', '', /\baveriss?\b/i], ['Anima Ao', '#B59A84', '#121015', '', /\banima\s*ao\b/i], ['Umum', '#A9AAB5', '#121015', '', /\bumum\b/i]];
+DIVS = [['Eira Stone', '#78A6EA', '#121015', '', /\beira(\s*stone)?\b/i], ['Enderboy', 'var(--coal1)', '#ffffff', '', /\bender\s*boy\b/i], ['LTK', '#F5A66B', '#121015', '', /\bltk(\s*zamera)?\b/i], ['Averis', '#BDA5F5', '#121015', '', /\baveriss?\b/i], ['Anima Ao', '#B59A84', '#121015', '', /\banima\s*ao\b/i], ['Umum', '#A9AAB5', '#121015', '', /\b(?:umum|general)\b/i]];
 get ORANG() { return [...new Set((Gudang.sini.timeline || []).map((x) => x.pic).filter(Boolean))]; }
-HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+get HARI() { return Situs.HARI; }
+get BLN() { return Situs.BLN; }
 // Timeline Senin, 28 Desember dari pesan grup: [hari, divisi, pekerjaan, mulai, selesai, PIC, bagian]
 SEED = [];
 state = { day: Situs.hariIni(), mode: 'lihat', text: '', swap: false, picks: [], warn: '', draft: [], note: '', form: null, sure: false, items: this.load() };
@@ -82,9 +82,9 @@ const n = this.DIVS[d][4].source;
 // Nama divisi dibuang dari judul hanya kalau letaknya di awal atau di akhir
 t = t.replace(new RegExp('^' + n + '\\s*[:,\\-]?\\s*', 'i'), '').replace(new RegExp('\\s*(?:-\\s*' + n + '|\\(\\s*' + n + '\\s*\\))\\s*$', 'i'), '');
 }
-if ((m = t.match(/\b(?:jam|pukul)?\s*(\d{1,2})(?:[.:]00)?\s*(?:-|sampai|s\/d)\s*(\d{1,2})(?:[.:]00)?\b/i)) && +m[2] > +m[1]) { a = +m[1]; len = +m[2] - a; t = t.replace(m[0], ' '); }
-if (len === null && (m = t.match(/\b(\d{1,2})\s*jam\b/i))) { len = +m[1]; t = t.replace(m[0], ' '); }
-if (a === null && (m = t.match(/\b(?:mulai\s*)?(?:jam|pukul)\s*(\d{1,2})(?:[.:]00)?\b/i))) { a = +m[1]; t = t.replace(m[0], ' '); }
+if ((m = t.match(/\b(?:jam|pukul|at|from)?\s*(\d{1,2})(?:[.:]00)?\s*(?:-|sampai|s\/d|until)\s*(\d{1,2})(?:[.:]00)?\b/i)) && +m[2] > +m[1]) { a = +m[1]; len = +m[2] - a; t = t.replace(m[0], ' '); }
+if (len === null && (m = t.match(/\b(\d{1,2})\s*(?:jam|hours?|hrs?)\b/i))) { len = +m[1]; t = t.replace(m[0], ' '); }
+if (a === null && (m = t.match(/\b(?:mulai\s*|start\s*)?(?:jam|pukul|at)\s*(\d{1,2})(?:[.:]00)?\b/i))) { a = +m[1]; t = t.replace(m[0], ' '); }
 if ((m = t.match(Situs.pola('[\\s,]+', '\\s*$')))) { pic = this.cap(m[1].toLowerCase()); t = t.replace(m[0], ''); }
 t = t.replace(/^[\s,:;.\-]+|[\s,:;.\-]+$/g, '').replace(/\s*,(?=\s*,)/g, '').replace(/\s+/g, ' ');
 return { d, a, len: len && Math.min(8, len), pic, judul: this.cap(t) };
@@ -105,7 +105,7 @@ if (!v.judul) return;
 const pic = v.pic || who; let d = v.d >= 0 ? v.d : ctx, guess = false;
 if (d < 0 && pic) { d = /\b(skin|minecraft|texture)\b/i.test(x) ? 1 : Situs.divisi(pic) ?? 5; guess = d < 5; }
 if (d < 0) { lost.push(v.judul); return; }
-out.push({ ...v, d, guess, pic: pic || Situs.picDivisi(d), bag: bag.length <= 14 ? bag : '', done: !!m[1], long: grouped && !/^(admin|update)/i.test(bag) && !/^(siapkan|kirim|cek|update|logout|merapikan|rapikan)\b/i.test(v.judul) });
+out.push({ ...v, d, guess, pic: pic || Situs.picDivisi(d), bag: bag.length <= 14 ? bag : '', done: !!m[1], long: grouped && !/^(admin|update)/i.test(bag) && !/^(siapkan|kirim|cek|update|logout|merapikan|rapikan|prepare|send|check|tidy|log out)\b/i.test(v.judul) });
 });
 return { out, lost };
 }
@@ -126,10 +126,10 @@ prod.forEach((r, i) => {
 const free = [9, 10, 11, 13, 14, 15, 16].filter((a) => ![...out, ...old].some((x) => x.pic === r.pic && a < x.b && x.a < a + 1)).length, n = prod.slice(i).filter((x) => x.pic === r.pic).length;
 let h = Math.max(1, Math.min(3, Math.floor(free / n))); while (h > 0 && !place(r, h)) h--; if (!h) full.push(r.judul);
 });
-if (!S.picks.length) { this.setState({ warn: 'Pilih minimal satu hari.' }); return; }
-if (!out.length) { this.setState({ warn: !S.text.trim() ? 'Tulis minimal satu pekerjaan.' : full.length ? 'Jamnya sudah penuh. Pilih "Ganti jadwal lama" kalau ingin menyusun ulang.' : 'Belum jelas ini tugas siapa. Sebut nama orang atau akunnya di tiap baris.' }); return; }
-const g = list.filter((r) => r.guess).map((r) => r.judul + ' (' + this.DIVS[r.d][0] + ')');
-const note = out.length + ' pekerjaan sudah dapat jam. Tekan kotaknya kalau mau diubah.' + (g.length ? ' Akunnya aku tebak dari orang dan isinya: ' + g.join('; ') + '.' : '') + (lost.length ? ' Belum masuk karena orang atau akunnya tidak disebut: ' + lost.join('; ') + '.' : '') + (full.length ? ' Belum masuk karena jamnya penuh: ' + full.join('; ') + '.' : '');
+if (!S.picks.length) { this.setState({ warn: T('Pilih minimal satu hari.') }); return; }
+if (!out.length) { this.setState({ warn: !S.text.trim() ? T('Tulis minimal satu pekerjaan.') : full.length ? T('Jamnya sudah penuh. Pilih "Ganti jadwal lama" kalau ingin menyusun ulang.') : T('Belum jelas ini tugas siapa. Sebut nama orang atau akunnya di tiap baris.') }); return; }
+const g = list.filter((r) => r.guess).map((r) => r.judul + ' (' + Bahasa.label(this.DIVS[r.d][0]) + ')');
+const note = T('{0} pekerjaan sudah dapat jam. Tekan kotaknya kalau mau diubah.', out.length) + (g.length ? T(' Akunnya aku tebak dari orang dan isinya: {0}.', g.join('; ')) : '') + (lost.length ? T(' Belum masuk karena orang atau akunnya tidak disebut: {0}.', lost.join('; ')) : '') + (full.length ? T(' Belum masuk karena jamnya penuh: {0}.', full.join('; ')) : '');
 this.setState({ mode: 'draft', draft: out, note, warn: '' });
 }
 kpi() {
@@ -137,12 +137,12 @@ const map = { 1: 1, 2: 0, 3: 3, 4: 2, 5: 4 }; let l = null;
 try { l = JSON.parse(Gudang.getItem('zamera-kpi-1')); } catch (e) {}
 const pre = this.state.day.slice(0, 7);
 if (!Array.isArray(l)) l = [];
-return l.filter((x) => x.d in map && x.persen < 100 && x.tgl.startsWith(pre)).map((x) => this.DIVS[map[x.d]][0] + ': ' + x.judul.replace(/\s*\d+ kali sehari/i, '') + ', 1 jam' + (x.pic ? ', ' + x.pic : ''));
+return l.filter((x) => x.d in map && x.persen < 100 && x.tgl.startsWith(pre)).map((x) => this.DIVS[map[x.d]][0] + ': ' + Bahasa.judul(x.judul).replace(/\s*\d+ kali sehari/i, '') + T(', 1 jam') + (x.pic ? ', ' + x.pic : ''));
 }
 page() {
 const S = this.state, own = this.boleh('timeline'), F = S.form, drafting = S.mode === 'draft';
 const w = this.week(S.day), src = drafting ? S.draft : S.items.filter((x) => x.day === S.day);
-const cnt = (day) => { const l = S.items.filter((x) => x.day === day); return l.length ? l.filter((x) => x.done).length + '/' + l.length + ' selesai' : 'Kosong'; };
+const cnt = (day) => { const l = S.items.filter((x) => x.day === day); return l.length ? T('{0}/{1} selesai', l.filter((x) => x.done).length, l.length) : T('Kosong'); };
 const rows = [], blocks = []; let row = 2;
 const team = [...new Set([...this.ORANG, ...src.map((x) => x.pic || 'Tanpa PIC')])];
 team.forEach((name) => {
@@ -150,35 +150,35 @@ const ends = [];
 src.filter((x) => (x.pic || 'Tanpa PIC') === name).sort((x, y) => x.a - y.a || x.id - y.id).forEach((x) => {
 let k = ends.findIndex((e) => e <= x.a); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = x.b;
 const [akun, c, fg] = this.DIVS[x.d], one = x.b - x.a === 1, done = x.done && !drafting;
-blocks.push({ ...x, akun, col: x.a - 7 + ' / ' + (x.b - 7), row: row + k, bg: done ? 'color-mix(in srgb, ' + c + ' 38%, var(--bg))' : c, fg: done ? 'var(--ink)' : fg, edge: done ? c : '#6B6878', dir: one ? 'column-reverse' : 'row', pad: drafting ? '10px 12px' : one ? '10px 10px 0' : '10px 10px 10px 0',
-done, deco: done ? 'line-through' : 'none', box: done ? 'var(--ink)' : 'transparent', ink: done ? 'var(--bg)' : fg, mark: done ? 1 : 0, tickOn: !drafting, label: (done ? 'Batalkan selesai: ' : 'Tandai selesai: ') + x.judul,
+blocks.push({ ...x, akun: Bahasa.label(akun), bag: Bahasa.label(x.bag), col: x.a - 7 + ' / ' + (x.b - 7), row: row + k, bg: done ? 'color-mix(in srgb, ' + c + ' 38%, var(--bg))' : c, fg: done ? 'var(--ink)' : fg, edge: done ? c : '#6B6878', dir: one ? 'column-reverse' : 'row', pad: drafting ? '10px 12px' : one ? '10px 10px 0' : '10px 10px 10px 0',
+done, deco: done ? 'line-through' : 'none', box: done ? 'var(--ink)' : 'transparent', ink: done ? 'var(--bg)' : fg, mark: done ? 1 : 0, tickOn: !drafting, label: T(done ? 'Batalkan selesai: {0}' : 'Tandai selesai: {0}', x.judul),
 tick: () => this.put(S.items.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)), {}), edit: () => this.setState({ form: { ...x }, sure: false }) });
 });
-const n = Math.max(1, ends.length); rows.push({ name, row: row + ' / ' + (row + n) }); row += n;
+const n = Math.max(1, ends.length); rows.push({ name: Bahasa.label(name), row: row + ' / ' + (row + n) }); row += n;
 });
 const chip = (on) => ({ on, line: on ? 'var(--acc)' : 'var(--line)', bg: on ? 'var(--accbg)' : 'transparent', fg: on ? '#ffffff' : 'var(--ink)' });
 const go = (day) => this.setState({ day, form: null, ...(drafting ? {} : { mode: S.mode, picks: S.mode === 'buat' ? [day] : S.picks }) });
 const set = {}; ['judul', 'd', 'a', 'b', 'pic'].forEach((k) => { set[k] = (e) => { const v = 'dab'.includes(k) ? +e.target.value : e.target.value, f = { ...this.state.form, [k]: v, err: '' }; if (k === 'a' && f.b <= v) f.b = v + 1; this.setState({ form: f }); }; });
-const day = S.items.filter((x) => x.day === S.day), hr = (n) => ({ v: n, t: n + '.00' });
-return { listOrang: Situs.orang(), dayName: drafting ? 'Rancangan untuk ' + S.picks.map((x) => this.HARI[this.date(x).getDay()]).join(', ') : this.long(S.day), info: drafting ? 'Belum masuk ke timeline' : day.length ? day.filter((x) => x.done).length + ' dari ' + day.length + ' pekerjaan selesai' : 'Belum ada jadwal di hari ini',
+const day = S.items.filter((x) => x.day === S.day), hr = (n) => ({ v: n, t: T(n + '.00') });
+return { listOrang: Situs.orang(), dayName: drafting ? T('Rancangan untuk {0}', S.picks.map((x) => this.HARI[this.date(x).getDay()]).join(', ')) : this.long(S.day), info: drafting ? T('Belum masuk ke timeline') : day.length ? T('{0} dari {1} pekerjaan selesai', day.filter((x) => x.done).length, day.length) : T('Belum ada jadwal di hari ini'),
 canMake: own && S.mode === 'lihat', make: () => this.setState({ mode: 'buat', form: null, picks: [S.day], warn: '' }),
 days: w.map((x) => ({ ...chip(drafting ? S.picks.includes(x) : x === S.day), name: this.HARI[this.date(x).getDay()], date: this.date(x).getDate() + ' ' + this.BLN[this.date(x).getMonth()].slice(0, 3), count: cnt(x), pick: () => go(x) })),
 prevWeek: () => go(this.shift(S.day, -7)), nextWeek: () => go(this.shift(S.day, 7)),
 making: S.mode === 'buat' && !F, drafting: drafting && !F, draftNote: S.note, text: S.text, setText: (e) => this.setState({ text: e.target.value, warn: '' }), warn: S.warn,
 picks: w.map((x) => ({ ...chip(S.picks.includes(x)), name: this.HARI[this.date(x).getDay()], pick: () => this.setState({ warn: '', picks: S.picks.includes(x) ? S.picks.filter((y) => y !== x) : [...S.picks, x].sort() }) })),
-swaps: [['Tambahkan', false], ['Ganti jadwal lama', true]].map(([name, v]) => ({ ...chip(S.swap === v), name, pick: () => this.setState({ swap: v, warn: '' }) })), hasOld: S.items.some((x) => S.picks.includes(x.day)), arrange: () => this.arrange(), fromKpi: () => { const l = this.kpi(); this.setState(l.length ? { text: (S.text.trim() ? S.text.trim() + '\n' : '') + l.join('\n'), warn: '' } : { warn: 'Tidak ada KPI yang belum selesai di bulan ini.' }); },
+swaps: [[T('Tambahkan'), false], [T('Ganti jadwal lama'), true]].map(([name, v]) => ({ ...chip(S.swap === v), name, pick: () => this.setState({ swap: v, warn: '' }) })), hasOld: S.items.some((x) => S.picks.includes(x.day)), arrange: () => this.arrange(), fromKpi: () => { const l = this.kpi(); this.setState(l.length ? { text: (S.text.trim() ? S.text.trim() + '\n' : '') + l.join('\n'), warn: '' } : { warn: T('Tidak ada KPI yang belum selesai di bulan ini.') }); },
 one: () => this.setState({ mode: 'lihat', form: { judul: '', d: 0, a: 9, b: 10, pic: '', day: S.day } }), close: () => this.setState({ mode: 'lihat', draft: [], warn: '', form: null }), redo: () => this.setState({ mode: 'buat', warn: '' }),
 insert: () => { let id = Date.now(); this.put([...S.items.filter((x) => !S.swap || !S.picks.includes(x.day)), ...S.picks.flatMap((x) => S.draft.map((y) => ({ ...y, id: id++, day: x })))], { mode: 'lihat', draft: [], text: '', day: S.picks.includes(S.day) ? S.day : S.picks[0] }); },
-formOn: !!F, f: { judul: '', d: 0, a: 9, b: 10, pic: '', ...F, err: (F && F.err) || '', c: this.DIVS[F ? F.d : 0][1], head: F && F.id ? 'Ubah pekerjaan' : 'Pekerjaan baru, ' + this.long(S.day) }, set,
+formOn: !!F, f: { judul: '', d: 0, a: 9, b: 10, pic: '', ...F, err: (F && F.err) || '', c: this.DIVS[F ? F.d : 0][1], head: F && F.id ? T('Ubah pekerjaan') : T('Pekerjaan baru, {0}', this.long(S.day)) }, set,
 save: () => {
-const err = !F.judul.trim() ? 'Pekerjaannya belum diisi.' : F.b <= F.a ? 'Jam selesai harus setelah jam mulai.' : '';
+const err = !F.judul.trim() ? T('Pekerjaannya belum diisi.') : F.b <= F.a ? T('Jam selesai harus setelah jam mulai.') : '';
 if (err) { this.setState({ form: { ...F, err } }); return; }
 const { err: _, ...v } = { ...F, judul: F.judul.trim(), pic: F.pic.trim(), id: F.id || Date.now(), done: !!F.done };
 if (drafting) this.setState({ draft: S.draft.map((x) => (x.id === v.id ? v : x)), form: null }); else this.put(F.id ? S.items.map((x) => (x.id === v.id ? v : x)) : [...S.items, v], { form: null });
 },
-cancel: () => this.setState({ form: null, sure: false }), canDel: own && !!(F && F.id), delText: S.sure ? 'Ya, hapus pekerjaan ini' : 'Hapus',
+cancel: () => this.setState({ form: null, sure: false }), canDel: own && !!(F && F.id), delText: S.sure ? T('Ya, hapus pekerjaan ini') : T('Hapus'),
 del: () => { if (!S.sure) { this.setState({ sure: true }); return; } if (drafting) this.setState({ draft: S.draft.filter((x) => x.id !== F.id), form: null, sure: false }); else this.put(S.items.filter((x) => x.id !== F.id), { form: null, sure: false }); },
-rows, blocks, lanes: row - 2, end: row, foot: drafting ? 'Jam istirahat 12.00 dibiarkan kosong, kecuali kamu menulis jamnya sendiri.' : 'Centang kotak kalau sudah selesai, atau tekan nama pekerjaan untuk mengubahnya. Pukul 12.00 jam istirahat.' };
+rows, blocks, lanes: row - 2, end: row, foot: drafting ? T('Jam istirahat 12.00 dibiarkan kosong, kecuali kamu menulis jamnya sendiri.') : T('Centang kotak kalau sudah selesai, atau tekan nama pekerjaan untuk mengubahnya. Pukul 12.00 jam istirahat.') };
 }
 }
 const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box-sizing: border-box; background: var(--bg); color: var(--ink); font-family: 'Noto Sans', system-ui, sans-serif; font-size: 16px; line-height: 1.5">
@@ -186,7 +186,7 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 <sc-if value="{{terbuka}}">
 <header style="max-width: 1120px; margin: 0 auto; box-sizing: border-box; padding: 16px 24px 0">
 <div style="display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: space-between; align-items: center">
-<div style="display: flex; align-items: center; gap: 18px"><a href="portal.html" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; font-weight: 800; font-size: 18px"><svg aria-hidden="true" viewBox="0 0 12 12" width="24" height="24"><path fill="var(--acc)" d="M5 0h2v1h2v2h2v2h1v2h-1v5H7V8H5v4H1V7H0V5h1V3h2V1h2z"></path></svg>Kembali ke portal</a><button onClick="{{flipNight}}" aria-label="{{nightText}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 44px; min-height: 44px; padding: 0 0; border: 3px solid var(--acc); background: transparent; font-weight: 800; font-size: 16px"><sc-if value="{{sunOff}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="var(--acc)" d="M4 0h2v1H5v1H4v3h1v1h1v1h3V6h1v2H9v1H8v1H3V9H2V8H1V7H0V3h1V2h1V1h2z"></path></svg></sc-if><sc-if value="{{nightOn}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="#F2A66E" d="M3 3h4v4H3zM4 0h2v2H4zM4 8h2v2H4zM0 4h2v2H0zM8 4h2v2H8zM1 1h1v1H1zM8 1h1v1H8zM1 8h1v1H1zM8 8h1v1H8z"></path></svg></sc-if></button></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px"><a href="portal.html" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; font-weight: 800; font-size: 18px"><svg aria-hidden="true" viewBox="0 0 12 12" width="24" height="24"><path fill="var(--acc)" d="M5 0h2v1h2v2h2v2h1v2h-1v5H7V8H5v4H1V7H0V5h1V3h2V1h2z"></path></svg>Kembali ke portal</a><button onClick="{{flipNight}}" aria-label="{{nightText}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 44px; min-height: 44px; padding: 0 0; border: 3px solid var(--acc); background: transparent; font-weight: 800; font-size: 16px"><sc-if value="{{sunOff}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="var(--acc)" d="M4 0h2v1H5v1H4v3h1v1h1v1h3V6h1v2H9v1H8v1H3V9H2V8H1V7H0V3h1V2h1V1h2z"></path></svg></sc-if><sc-if value="{{nightOn}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="#F2A66E" d="M3 3h4v4H3zM4 0h2v2H4zM4 8h2v2H4zM0 4h2v2H0zM8 4h2v2H8zM1 1h1v1H1zM8 1h1v1H8zM1 8h1v1H1zM8 8h1v1H8z"></path></svg></sc-if></button><div role="group" aria-label="Bahasa" style="display: inline-flex; border: 3px solid var(--acc)"><button onClick="{{bhs.keEn}}" aria-pressed="{{bhs.e.0}}" aria-label="English" lang="en" style="min-width: 42px; min-height: 38px; border: 0; padding: 0; background: {{bhs.e.1}}; color: {{bhs.e.2}}; font-weight: 800; font-size: 15px">EN</button><button onClick="{{bhs.keId}}" aria-pressed="{{bhs.i.0}}" aria-label="Bahasa Indonesia" lang="id" style="min-width: 42px; min-height: 38px; border: 0; padding: 0; background: {{bhs.i.1}}; color: {{bhs.i.2}}; font-weight: 800; font-size: 15px">ID</button></div></div>
 <nav aria-label="Ruang" style="display: flex; flex-wrap: wrap; gap: 4px; margin-left: -12px"><a href="kpi.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">KPI</a><a href="order.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Order</a><a href="timeline.html" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; font-weight: 800; color: var(--acc); border-bottom: 3px solid var(--acc)">Timeline harian</a><a href="target.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Target</a><a href="brief.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Brief pekerjaan</a><a href="tahunan.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Target 1 tahun</a></nav>
 </div>
 <div style="margin-top: 28px; display: flex; flex-wrap: wrap; gap: 0 24px; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid var(--ink)">
@@ -236,8 +236,8 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 18px">
 <div><label for="t-pic" style="display: block; font-weight: 600; margin-bottom: 6px">Dikerjakan oleh</label><input id="t-pic" class="fld" list="dl-pic" value="{{f.pic}}" onChange="{{set.pic}}" placeholder="Nama"></div>
 <div><label for="t-d" style="display: block; font-weight: 600; margin-bottom: 6px">Akun</label><select id="t-d" class="fld" value="{{f.d}}" onChange="{{set.d}}"><option value="0">Eira Stone</option><option value="1">Enderboy</option><option value="2">LTK</option><option value="3">Averis</option><option value="4">Anima Ao</option><option value="5">Umum</option></select></div>
-<div><label for="t-a" style="display: block; font-weight: 600; margin-bottom: 6px">Mulai</label><select id="t-a" class="fld" value="{{f.a}}" onChange="{{set.a}}"><option value="9">9.00</option><option value="10">10.00</option><option value="11">11.00</option><option value="12">12.00</option><option value="13">13.00</option><option value="14">14.00</option><option value="15">15.00</option><option value="16">16.00</option></select></div>
-<div><label for="t-b" style="display: block; font-weight: 600; margin-bottom: 6px">Selesai</label><select id="t-b" class="fld" value="{{f.b}}" onChange="{{set.b}}"><option value="10">10.00</option><option value="11">11.00</option><option value="12">12.00</option><option value="13">13.00</option><option value="14">14.00</option><option value="15">15.00</option><option value="16">16.00</option><option value="17">17.00</option></select></div>
+<div><label for="t-a" style="display: block; font-weight: 600; margin-bottom: 6px">Jam mulai</label><select id="t-a" class="fld" value="{{f.a}}" onChange="{{set.a}}"><option value="9">9.00</option><option value="10">10.00</option><option value="11">11.00</option><option value="12">12.00</option><option value="13">13.00</option><option value="14">14.00</option><option value="15">15.00</option><option value="16">16.00</option></select></div>
+<div><label for="t-b" style="display: block; font-weight: 600; margin-bottom: 6px">Jam selesai</label><select id="t-b" class="fld" value="{{f.b}}" onChange="{{set.b}}"><option value="10">10.00</option><option value="11">11.00</option><option value="12">12.00</option><option value="13">13.00</option><option value="14">14.00</option><option value="15">15.00</option><option value="16">16.00</option><option value="17">17.00</option></select></div>
 </div>
 <div role="alert" style="font-weight: 600; color: var(--err)">{{f.err}}</div>
 <div style="display: flex; flex-wrap: wrap; gap: 12px"><button onClick="{{save}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #ffffff">Simpan</button><button onClick="{{cancel}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: transparent; color: var(--ink)">Batal</button><sc-if value="{{canDel}}"><button onClick="{{del}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--err); background: transparent; color: var(--err); margin-left: auto">{{delText}}</button></sc-if></div>
