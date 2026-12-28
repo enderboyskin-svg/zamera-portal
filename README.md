@@ -21,7 +21,7 @@ Website internal untuk KPI, order, timeline, target, brief, dan data studio. Han
    Email itu hanya penanda. Di website cukup ketik `owner`, `admin`, atau `tim`. Pakai password yang berbeda dan panjang.
 
 ### 2. Sambungkan
-Isi `url` dan `anon` di `assets/config.js` dari **Project Settings**, **API**. Jangan memasukkan kunci `service_role`.
+Isi `url` dan `anon` (kunci publishable) di `assets/config.js` dari **Project Settings**, **API Keys**. Sesuaikan juga alamat Supabase di baris Content-Security-Policy tiap berkas HTML. Jangan memasukkan kunci secret atau `service_role`.
 
 ### 3. GitHub Pages
 **Settings**, **Pages**, **Deploy from a branch**, pilih `main` dan `/ (root)`. Di paket GitHub Free, repo harus publik supaya Pages aktif.
