@@ -1,0 +1,233 @@
+// Halaman KPI
+'use strict';
+class Halaman extends DCLogic {
+raw = this.peek();
+peek() { try { return Gudang.getItem('zamera-kpi-1'); } catch (e) { return null; } }
+// Akun dan hak akses datang dari server lewat Gudang
+AKSES = {};
+ambil(k) { try { return Gudang.getItem(k); } catch (e) { return null; } }
+akunData() { return JSON.parse(this.ambil('zamera-akun-1')); }
+saya() { const id = this.ambil('zamera-sesi'); return this.akunData().users.find((u) => String(u.id) === id && u.aktif) || null; }
+punyaAkses(peran, k) { if (peran === 'Owner') return true; const v = (this.akunData().akses[peran] || {})[k]; return v === undefined ? !!(this.AKSES[peran] || {})[k] : v; }
+boleh(k) { return Gudang.boleh(k); }
+keluar() { Gudang.keluar(); }
+gerbang() {
+const ada = this.akunData().users.length > 0, s = this.saya();
+return { bulanIni: Situs.bulan(), tanggalIni: Situs.tanggal(), kunci: !s, terbuka: !!s, adaSaya: !!s, belumAda: !ada, namaSaya: s ? s.nama : '', peranSaya: s ? s.role : '', kelola: !!s && s.role === 'Owner', keluar: () => this.keluar(), bolehUang: this.boleh('uang'), bolehBiaya: this.boleh('biaya'), bolehOrder: this.boleh('order'), bolehTimeline: this.boleh('timeline') };
+}
+// Pesan hiu: berganti tiap 5 menit, atau saat hiunya ditekan
+MSG = ['Belum ada KPI bulan ini. Isi dulu di halaman KPI, ya.'];
+HINT = "Aku Bowie. Pilih folder divisi untuk melihat KPI-nya.";
+slot = Math.floor(Date.now() / 300000);
+first = this.slot;
+taps = 0;
+night = this.readNight();
+readNight() { try { return Gudang.getItem('zamera-malam') === '1'; } catch (e) { return false; } }
+componentDidMount() {
+this.clock = setInterval(() => {
+const now = Math.floor(Date.now() / 300000);
+if (now !== this.slot) { this.slot = now; this.forceUpdate(); }
+const raw = this.peek(), ses = this.ambil('zamera-akun-1') + '|' + this.ambil('zamera-sesi');
+if (this.ses !== undefined && ses !== this.ses) this.forceUpdate();
+this.ses = ses;
+if (raw !== this.raw) { this.raw = raw; if (this.onStore) this.onStore(); this.forceUpdate(); }
+}, 1000);
+}
+componentWillUnmount() { clearInterval(this.clock);  }
+// Kalau KPI sudah diubah, kalimat Bowie dibuat dari angka terbaru
+news() {
+let l = null; try { l = JSON.parse(this.raw); } catch (e) {}
+if (!Array.isArray(l)) return this.MSG;
+const out = [];
+['Target studio', 'Enderboy', 'Eira Stone', 'Averis', 'LTK Zamera', 'Anima Ao'].forEach((name, d) => {
+const x = l.filter((y) => y.d === d && y.tgl.startsWith(Situs.kunci())); if (!x.length) return;
+const n = Math.round(x.reduce((a, y) => a + y.persen, 0) / x.length), low = x.filter((y) => y.persen < 100).sort((a, b) => a.persen - b.persen)[0];
+out.push(name + ' ' + n + '%.' + (low ? ' Kejar ' + (low.judul.length > 34 ? low.judul.slice(0, 32).replace(/\s+\S*$/, '') + '...' : low.judul) + '.' : ' Semuanya beres!'));
+if (!d) x.forEach((y) => { const h = (y.desk || '').match(/^Hasil sementara (.+)\.$/); if (h && y.target && y.persen < 100 && y.judul.length < 26) out.push(y.judul + ' ' + h[1] + ' dari ' + y.target + '.'); });
+});
+return out.length ? out : this.MSG;
+}
+renderVals() {
+const n = this.slot - this.first + this.taps;
+const msg = this.news();
+const bubble = this.HINT && n === 0 ? this.HINT : msg[(this.slot + this.taps) % msg.length];
+const flipNight = () => { this.night = !this.night; try { Gudang.setItem('zamera-malam', this.night ? '1' : '0'); } catch (e) {} this.forceUpdate(); };
+return { ...this.gerbang(), ...this.page(), theme: this.night ? 'night' : 'day', nightOn: this.night, sunOff: !this.night, nightText: this.night ? 'Mode siang' : 'Mode malam', flipNight, bubble, next: () => { this.taps += 1; this.forceUpdate(); } };
+}
+KEY = 'zamera-kpi-1';
+// Isi awal dari sheet Desember: [id, divisi, judul, deskripsi, target, persen, kategori, PIC, tenggat]
+SEED = [];
+DIVS = [['Zamera Studio', '#5F3CC4', '#35197F', '#fff'], ['Enderboy', 'var(--coal1)', 'var(--coal2)', '#fff'], ['Eira Stone', '#78A6EA', '#2C5797', '#111014'], ['Averis', '#BDA5F5', '#8664D6', '#111014'], ['LTK Zamera', '#F5A66B', '#CC6C2B', '#111014'], ['Anima Ao', '#B59A84', '#5A4536', '#111014']];
+CATS = { Penjualan: ['#8E2F45', '#fff'], Akun: ['var(--accbg)', '#fff'], Tampilan: ['#C9B3A0', '#111014'], Service: ['#7FA6E0', '#111014'], Konten: ['#F2A66E', '#111014'], Klien: ['var(--coal)', '#fff'], Riset: ['#B9A3F0', '#111014'] };
+BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+state = { m: Math.max(0, Situs.selisih()), div: null, open: null, mode: 'bulan', who: 'Semua', form: null, sure: false, saved: '', items: this.load() };
+onStore() { this.setState({ items: this.load() }); }
+load() {
+try { const v = JSON.parse(Gudang.getItem(this.KEY)); if (Array.isArray(v)) return v; } catch (e) {}
+return this.SEED.map(([id, d, judul, desk, target, persen, kat, pic, tgl]) => ({ id, d, judul, desk, target, persen, kat, pic, tgl }));
+}
+put(items, more) {
+try { Gudang.setItem(this.KEY, JSON.stringify(items)); } catch (e) {}
+this.setState({ items, ...more });
+}
+// m = 0 berarti Desember 2026
+ym(m) { const n = 11 + m; return [2026 + Math.floor(n / 12), n % 12]; }
+name(m) { const [y, b] = this.ym(m); return this.BLN[b] + ' ' + y; }
+pre(m) { const [y, b] = this.ym(m); return y + '-' + String(b + 1).padStart(2, '0'); }
+last(m) { const [y, b] = this.ym(m); return new Date(y, b + 1, 0).getDate(); }
+of(d, m) { return this.state.items.filter((x) => x.d === d && x.tgl.startsWith(this.pre(m))).sort((a, b) => (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.id - b.id)); }
+color(k) { return this.CATS[k] || ['#8F909B', '#111014']; }
+info(l) { return l.length ? l.filter((x) => x.persen >= 100).length + ' dari ' + l.length + ' KPI selesai' : 'Belum ada KPI'; }
+avg(l) { return l.length ? Math.round(l.reduce((a, x) => a + x.persen, 0) / l.length) + '%' : ''; }
+week(x) { const [y, b] = this.ym(this.state.m); const off = (new Date(y, b, 1).getDay() + 6) % 7; return Math.floor((+x.tgl.slice(8) - 1 + off) / 7); }
+page() {
+const S = this.state, m = S.m, F = S.form, go = (o) => this.setState({ saved: '', ...o });
+const folders = this.DIVS.map(([name, c, dark, t], d) => {
+const l = this.of(d, m), todo = l.filter((x) => x.persen < 100).sort((a, b) => a.persen - b.persen), p = [...todo, ...l.filter((x) => x.persen >= 100)];
+const tx = (x) => (x ? x.persen + '% ' + x.judul : '');
+return { name, c, dark, t, avg: this.avg(l), info: this.info(l), has: l.length ? 1 : 0, short: this.info(l).replace(' KPI selesai', ' selesai'), p1: tx(p[1]), p2: tx(p[0]), open: () => go({ div: d, open: null, who: 'Semua', form: null }) };
+});
+const left = folders.filter((f) => !f.has).length;
+const d = S.div === null ? 0 : S.div, all = this.of(d, m), names = [...new Set(all.map((x) => x.pic).filter(Boolean))].sort();
+const who = names.includes(S.who) ? S.who : 'Semua', list = all.filter((x) => who === 'Semua' || x.pic === who);
+const rows = (l) => l.map((x, i) => { const [c, t] = this.color(x.kat), on = S.open === x.id; return { ...x, c, t, on, cls: (on ? 'on' : '') + (i ? '' : ' first'), delay: Math.min(i, 12) * 35 + 'ms', desk: x.desk || 'Belum ada deskripsi.', target: x.target || 'Belum diisi', pic: x.pic || 'Belum diisi', kat: x.kat || 'Belum diisi',
+tgl: +x.tgl.slice(8) + ' ' + this.name(m), meta: (x.pic ? x.pic + ', ' : '') + +x.tgl.slice(8) + ' ' + this.BLN[this.ym(m)[1]].slice(0, 3),
+toggle: () => go({ open: on ? null : x.id }), slide: (e) => this.put(S.items.map((y) => (y.id === x.id ? { ...y, persen: +e.target.value } : y)), {}), edit: () => go({ form: { ...x }, sure: false }) }; });
+let groups = list.length ? [{ name: 'Semua KPI ' + this.name(m), rows: rows(list) }] : [];
+if (S.mode === 'minggu') {
+const off = (new Date(...this.ym(m), 1).getDay() + 6) % 7, end = this.last(m);
+groups = [0, 1, 2, 3, 4, 5].map((w) => { const l = list.filter((x) => this.week(x) === w), a = Math.max(1, w * 7 - off + 1), b = Math.min(end, w * 7 - off + 7); return { name: 'Minggu ' + (w + 1) + ', ' + a + ' sampai ' + b + ' ' + this.BLN[this.ym(m)[1]] + ' (' + this.info(l) + ')', rows: rows(l) }; }).filter((g) => g.rows.length);
+}
+const tab = (name, on, pick) => ({ name, on, pick, line: on ? 'var(--acc)' : 'transparent', fg: on ? 'var(--acc)' : 'var(--ink)' });
+const set = {}; ['judul', 'desk', 'target', 'tgl', 'kat', 'pic', 'persen'].forEach((k) => { set[k] = (e) => this.setState({ form: { ...this.state.form, [k]: k === 'persen' ? +e.target.value : e.target.value, err: '' } }); });
+const [fc, ft] = this.color(F && F.kat);
+const move = (n) => go({ m: n, open: null, form: null });
+const z = this.of(0, m), za = z.length ? z.reduce((a, x) => a + x.persen, 0) / z.length : 0, low = z.filter((x) => x.persen < 100).sort((a, b) => a.persen - b.persen).slice(0, 3);
+const hub = { ...folders[0], blocks: Array.from({ length: 10 }, (_, i) => ({ o: i < Math.floor(za / 10) ? 1 : 0.25 })), todo: low.length ? 'Paling perlu dikejar: ' + low.map((x) => x.judul + ' (' + x.persen + '%)').join(', ') : z.length ? 'Semua target studio tercapai' : 'Tekan untuk mengisi target studio bulan ini' };
+return { hub, folders: folders.slice(1), home: S.div === null, inside: S.div !== null, listOn: !F, formOn: !!F, empty: !all.length, groups,
+note: left ? left + ' divisi belum punya KPI bulan ini' : 'Semua divisi sudah punya KPI bulan ini',
+monthName: this.name(m), prevName: this.name(m - 1), noPrev: m === 0, prevDim: m === 0 ? 0.3 : 1, prev: () => m > 0 && move(m - 1), nextMonth: () => move(m + 1),
+div: { name: this.DIVS[d][0], info: this.info(all) + (all.length ? ', rata-rata ' + this.avg(all) : '') }, saved: S.saved ? '. ' + S.saved : '',
+back: () => go({ div: null, form: null, open: null }),
+modes: [tab('Bulanan', S.mode === 'bulan', () => go({ mode: 'bulan' })), tab('Mingguan', S.mode === 'minggu', () => go({ mode: 'minggu' }))],
+who: names.length > 1 ? ['Semua', ...names].map((n) => tab(n === 'Semua' ? 'Semua PIC' : n, n === who, () => go({ who: n }))) : [],
+cats: [...new Set([...Object.keys(this.CATS), ...S.items.map((x) => x.kat).filter(Boolean)])], pics: [...new Set(S.items.map((x) => x.pic).filter(Boolean))].sort(),
+f: { judul: '', desk: '', target: '', tgl: '', kat: '', pic: '', persen: 0, ...F, err: (F && F.err) || '', c: fc, t: ft, old: !!(F && F.id), tab: (F && F.judul) || 'Judul KPI', head: (F && F.id ? 'Ubah KPI ' : 'KPI baru untuk ') + this.DIVS[d][0], delText: S.sure ? 'Ya, hapus KPI ini' : 'Hapus KPI' }, set,
+add: () => go({ form: { judul: '', desk: '', target: '', persen: 0, kat: '', pic: '', tgl: this.pre(m) + '-' + this.last(m) }, sure: false }),
+cancel: () => go({ form: null, sure: false }),
+copy: () => { let id = Date.now(); this.put([...S.items, ...this.of(d, m - 1).map((x) => ({ ...x, id: id++, persen: 0, desk: x.desk.startsWith('Hasil sementara') ? '' : x.desk, tgl: this.pre(m) + '-' + String(Math.min(+x.tgl.slice(8), this.last(m))).padStart(2, '0') }))], { saved: 'KPI ' + this.name(m - 1) + ' disalin' }); },
+save: () => {
+const err = !F.judul.trim() ? 'Judul KPI belum diisi.' : !F.pic.trim() ? 'PIC belum diisi.' : !/^\d{4}-\d\d-\d\d$/.test(F.tgl) ? 'Tenggat belum diisi.' : F.tgl < '2026-12-01' ? 'Tenggat paling awal 1 Desember 2026.' : '';
+if (err) { this.setState({ form: { ...F, err } }); return; }
+const id = F.id || Date.now(), v = { id, d, judul: F.judul.trim(), desk: F.desk.trim(), target: F.target.trim(), persen: F.persen, kat: F.kat.trim(), pic: F.pic.trim(), tgl: F.tgl };
+const [y, b] = F.tgl.split('-').map(Number);
+this.put(F.id ? S.items.map((x) => (x.id === id ? v : x)) : [...S.items, v], { form: null, open: id, who: 'Semua', m: (y - 2026) * 12 + b - 12, saved: 'KPI disimpan' });
+},
+del: () => (S.sure ? this.put(S.items.filter((x) => x.id !== F.id), { form: null, sure: false, saved: 'KPI dihapus' }) : this.setState({ sure: true })) };
+}
+}
+const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box-sizing: border-box; background: var(--bg); color: var(--ink); font-family: 'Noto Sans', system-ui, sans-serif; font-size: 16px; line-height: 1.5">
+<sc-if value="{{kunci}}"><div class="tile" style="min-height: 100vh; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 40px 20px"><div style="width: min(100%, 480px)"><div class="step" style="width: 210px; box-sizing: border-box; background: var(--accbg); color: #ffffff; padding: 13px 38px 11px; font-weight: 800; font-size: 18px">TERKUNCI</div><div style="background: var(--accbg); padding: 14px"><div style="background: var(--card); padding: clamp(20px, 4vw, 34px)"><h1 style="margin: 0; font-weight: 900; font-size: 34px; line-height: 1.15">Masuk dulu</h1><p style="margin: 10px 0 20px; font-size: 18px">Ruang ini hanya untuk tim Zamera Studio.</p><a href="index.html" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #ffffff; display: inline-flex; align-items: center; text-decoration: none">Ke halaman masuk</a></div></div></div></div></sc-if>
+<sc-if value="{{terbuka}}">
+<header style="max-width: 1120px; margin: 0 auto; box-sizing: border-box; padding: 16px 24px 0">
+<div style="display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: space-between; align-items: center">
+<div style="display: flex; align-items: center; gap: 18px"><a href="portal.html" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; text-decoration: none; font-weight: 800; font-size: 18px"><svg aria-hidden="true" viewBox="0 0 12 12" width="24" height="24"><path fill="var(--acc)" d="M5 0h2v1h2v2h2v2h1v2h-1v5H7V8H5v4H1V7H0V5h1V3h2V1h2z"></path></svg>Kembali ke portal</a><button onClick="{{flipNight}}" aria-label="{{nightText}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 44px; min-height: 44px; padding: 0 0; border: 3px solid var(--acc); background: transparent; font-weight: 800; font-size: 16px"><sc-if value="{{sunOff}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="var(--acc)" d="M4 0h2v1H5v1H4v3h1v1h1v1h3V6h1v2H9v1H8v1H3V9H2V8H1V7H0V3h1V2h1V1h2z"></path></svg></sc-if><sc-if value="{{nightOn}}"><svg aria-hidden="true" viewBox="0 0 10 10" width="24" height="24"><path fill="#F2A66E" d="M3 3h4v4H3zM4 0h2v2H4zM4 8h2v2H4zM0 4h2v2H0zM8 4h2v2H8zM1 1h1v1H1zM8 1h1v1H8zM1 8h1v1H1zM8 8h1v1H8z"></path></svg></sc-if></button></div>
+<nav aria-label="Ruang" style="display: flex; flex-wrap: wrap; gap: 4px; margin-left: -12px"><a href="kpi.html" aria-current="page" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; font-weight: 800; color: var(--acc); border-bottom: 3px solid var(--acc)">KPI</a><a href="order.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Order</a><a href="timeline.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Timeline harian</a><a href="target.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Target</a><a href="brief.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Brief pekerjaan</a><a href="tahunan.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; text-decoration: none; font-size: 16px; color: var(--ink); border-bottom: 3px solid transparent">Target 1 tahun</a></nav>
+</div>
+<div style="margin-top: 28px; display: flex; flex-wrap: wrap; gap: 0 24px; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid var(--ink)">
+<div style="flex: 1 1 460px; min-width: 0; display: flex; gap: 16px; align-items: flex-start; padding-bottom: 28px"><h1 style="margin: 0; color: var(--acc); font-weight: 900; font-size: clamp(50px, 7.6vw, 98px); line-height: 0.98; letter-spacing: -0.03em; word-spacing: 0.08em">KPI</h1><div style="writing-mode: vertical-rl; font-size: 20px; font-weight: 800; letter-spacing: 0.04em; margin-top: 14px">Zamera Studio</div></div>
+<div style="position: relative; flex: 0 1 460px; min-width: min(100%, 300px); height: 310px"><div class="tile" style="position: absolute; left: 22%; right: 0; top: 70px; bottom: 0"></div>
+<button onClick="{{next}}" aria-label="Bowie, lihat progres berikutnya" style="position: absolute; right: 3%; bottom: 0; width: calc(80% - 128px); border: 0; padding: 0; background: none"><svg aria-hidden="true" viewBox="0 0 44 34" style="width: 100%; height: auto"><path fill="#111014" d="M23 0h1v1h-1zM26 0h1v1h-1zM22 1h1v1h-1zM26 1h1v1h-1zM21 2h1v1h-1zM26 2h1v1h-1zM20 3h1v1h-1zM26 3h1v1h-1zM19 4h1v1h-1zM27 4h1v1h-1zM18 5h1v1h-1zM27 5h1v1h-1zM17 6h1v1h-1zM27 6h1v1h-1zM14 7h3v1h-3zM27 7h3v1h-3zM12 8h2v1h-2zM30 8h2v1h-2zM11 9h1v1h-1zM32 9h1v1h-1zM10 10h1v1h-1zM33 10h1v1h-1zM9 11h1v1h-1zM34 11h1v1h-1zM8 12h1v1h-1zM35 12h1v1h-1zM7 13h1v1h-1zM10 13h4v1h-4zM30 13h4v1h-4zM36 13h1v1h-1zM6 14h1v1h-1zM9 14h2v1h-2zM13 14h2v1h-2zM29 14h2v1h-2zM33 14h2v1h-2zM37 14h1v1h-1zM6 15h1v1h-1zM9 15h2v1h-2zM12 15h3v1h-3zM29 15h2v1h-2zM32 15h3v1h-3zM37 15h1v1h-1zM6 16h1v1h-1zM9 16h6v1h-6zM29 16h6v1h-6zM37 16h1v1h-1zM5 17h1v1h-1zM10 17h4v1h-4zM30 17h4v1h-4zM38 17h1v1h-1zM5 18h1v1h-1zM18 18h1v1h-1zM25 18h1v1h-1zM38 18h1v1h-1zM5 19h1v1h-1zM38 19h1v1h-1zM5 20h1v1h-1zM12 20h1v1h-1zM31 20h1v1h-1zM38 20h1v1h-1zM5 21h1v1h-1zM13 21h1v1h-1zM30 21h1v1h-1zM38 21h1v1h-1zM6 22h1v1h-1zM14 22h16v1h-16zM37 22h1v1h-1zM6 23h1v1h-1zM37 23h1v1h-1zM6 24h1v1h-1zM37 24h1v1h-1zM6 25h2v1h-2zM12 25h1v1h-1zM31 25h1v1h-1zM36 25h2v1h-2zM5 26h1v1h-1zM13 26h1v1h-1zM30 26h1v1h-1zM38 26h1v1h-1zM4 27h1v1h-1zM14 27h1v1h-1zM29 27h1v1h-1zM39 27h1v1h-1zM3 28h1v1h-1zM15 28h1v1h-1zM28 28h1v1h-1zM40 28h1v1h-1zM3 29h1v1h-1zM16 29h2v1h-2zM26 29h2v1h-2zM40 29h1v1h-1zM2 30h1v1h-1zM18 30h8v1h-8zM41 30h1v1h-1zM1 31h1v1h-1zM9 31h1v1h-1zM34 31h1v1h-1zM42 31h1v1h-1zM0 32h1v1h-1zM9 32h1v1h-1zM34 32h1v1h-1zM43 32h1v1h-1zM9 33h2v1h-2zM33 33h2v1h-2z"></path><path fill="#74839A" d="M17 7h10v1h-10zM14 8h16v1h-16zM12 9h5v1h-5zM27 9h5v1h-5zM11 10h22v1h-22zM10 11h24v1h-24zM9 12h26v1h-26zM8 13h2v1h-2zM14 13h16v1h-16zM34 13h2v1h-2zM7 14h2v1h-2zM15 14h14v1h-14zM35 14h2v1h-2zM7 15h2v1h-2zM15 15h14v1h-14zM35 15h2v1h-2zM7 16h2v1h-2zM15 16h14v1h-14zM35 16h2v1h-2zM6 17h4v1h-4zM14 17h16v1h-16zM34 17h4v1h-4zM6 18h12v1h-12zM26 18h12v1h-12zM6 19h10v1h-10zM28 19h10v1h-10zM6 20h1v1h-1zM8 20h1v1h-1zM35 20h1v1h-1zM37 20h1v1h-1zM6 21h1v1h-1zM8 21h1v1h-1zM35 21h1v1h-1zM37 21h1v1h-1zM8 22h1v1h-1zM35 22h1v1h-1zM8 23h1v1h-1zM35 23h1v1h-1zM8 24h1v1h-1zM35 24h1v1h-1zM8 25h1v1h-1zM35 25h1v1h-1zM8 26h1v1h-1zM35 26h1v1h-1zM8 27h2v1h-2zM34 27h2v1h-2zM9 28h1v1h-1zM34 28h1v1h-1zM9 29h1v1h-1zM34 29h1v1h-1zM9 30h1v1h-1zM34 30h1v1h-1z"></path><path fill="#93A2B8" d="M17 9h10v1h-10z"></path><path fill="#55627A" d="M24 0h2v1h-2zM23 1h3v1h-3zM22 2h4v1h-4zM21 3h5v1h-5zM20 4h7v1h-7zM19 5h8v1h-8zM18 6h9v1h-9zM7 20h1v1h-1zM36 20h1v1h-1zM7 21h1v1h-1zM36 21h1v1h-1zM7 22h1v1h-1zM36 22h1v1h-1zM7 23h1v1h-1zM36 23h1v1h-1zM7 24h1v1h-1zM36 24h1v1h-1zM6 26h2v1h-2zM36 26h2v1h-2zM5 27h3v1h-3zM36 27h3v1h-3zM4 28h5v1h-5zM35 28h5v1h-5zM4 29h5v1h-5zM35 29h5v1h-5zM3 30h6v1h-6zM35 30h6v1h-6zM2 31h7v1h-7zM35 31h7v1h-7zM1 32h8v1h-8zM35 32h8v1h-8zM0 33h9v1h-9zM35 33h9v1h-9z"></path><path fill="#F4F4F7" d="M19 18h6v1h-6zM16 19h12v1h-12zM9 20h3v1h-3zM13 20h18v1h-18zM32 20h3v1h-3zM9 21h1v1h-1zM14 21h16v1h-16zM34 21h1v1h-1zM9 22h3v1h-3zM32 22h3v1h-3zM9 23h3v1h-3zM32 23h3v1h-3zM9 24h3v1h-3zM32 24h3v1h-3zM9 25h3v1h-3zM32 25h3v1h-3zM9 26h4v1h-4zM31 26h4v1h-4zM10 27h4v1h-4zM30 27h4v1h-4zM10 28h5v1h-5zM29 28h5v1h-5zM10 29h6v1h-6zM28 29h6v1h-6zM10 30h8v1h-8zM26 30h8v1h-8zM10 31h24v1h-24zM10 32h24v1h-24zM11 33h22v1h-22z"></path><path fill="#F2A66E" d="M10 21h2v1h-2zM32 21h2v1h-2z"></path><path fill="#fff" d="M11 14h2v1h-2zM31 14h2v1h-2zM11 15h1v1h-1zM31 15h1v1h-1zM12 21h1v1h-1zM31 21h1v1h-1zM13 22h1v1h-1zM30 22h1v1h-1zM13 23h18v1h-18zM14 24h1v1h-1zM17 24h2v1h-2zM21 24h2v1h-2zM25 24h2v1h-2zM29 24h1v1h-1zM16 28h1v1h-1zM27 28h1v1h-1zM19 29h2v1h-2zM23 29h2v1h-2z"></path><path fill="#8E2F45" d="M12 22h1v1h-1zM31 22h1v1h-1zM12 23h1v1h-1zM31 23h1v1h-1zM12 24h2v1h-2zM15 24h2v1h-2zM19 24h2v1h-2zM23 24h2v1h-2zM27 24h2v1h-2zM30 24h2v1h-2zM13 25h18v1h-18zM14 26h16v1h-16zM15 27h14v1h-14zM17 28h10v1h-10zM18 29h1v1h-1zM21 29h2v1h-2zM25 29h1v1h-1z"></path></svg></button>
+<div aria-live="polite" style="position: absolute; left: 0; top: 0; width: 226px; height: 226px; box-sizing: border-box; border: 5px solid #F2A66E; border-radius: 50%; background: var(--bg); display: flex; align-items: center; justify-content: center; text-align: center; padding: 26px; font-size: 18px; font-weight: 800; line-height: 1.35">{{bubble}}</div>
+<div style="position: absolute; left: 23%; bottom: 14px; background: var(--accbg); color: #ffffff; padding: 3px 12px; font-size: 16px; font-weight: 800">Bowie</div>
+<svg aria-hidden="true" viewBox="0 0 34 30" width="34" height="30" style="position: absolute; left: 187px; top: 170px; shape-rendering: auto"><path fill="var(--bg)" d="M17 0 32 27 2 17z"></path><path fill="none" stroke="#F2A66E" stroke-width="5" stroke-linejoin="round" d="M20 3 31 27 5 19"></path></svg>
+</div>
+</div>
+</header>
+<main style="max-width: 1120px; margin: 0 auto; box-sizing: border-box; padding: 36px 24px 64px">
+<datalist id="dl-kat"><sc-for list="{{cats}}" as="c"><option value="{{c}}"></option></sc-for></datalist>
+<datalist id="dl-pic"><sc-for list="{{pics}}" as="c"><option value="{{c}}"></option></sc-for></datalist>
+<sc-if value="{{home}}">
+<div style="display: flex; flex-wrap: wrap; gap: 14px 24px; justify-content: space-between; align-items: center"><div style="display: flex; align-items: center; gap: 12px"><button onClick="{{prev}}" disabled="{{noPrev}}" aria-label="Bulan sebelumnya" style="width: 48px; height: 48px; border: 4px solid var(--acc); background: transparent; padding: 0; opacity: {{prevDim}}"><svg aria-hidden="true" viewBox="0 0 8 8" width="24" height="24" style="margin: 0 auto"><path fill="var(--acc)" d="M5 0h2v2H6v1H5v2h1v1h1v2H5V7H4V6H3V5H2V3h1V2h1V1h1z"></path></svg></button>
+<h2 style="margin: 0; font-weight: 800; font-size: clamp(22px, 2.6vw, 28px); line-height: 1.2">{{monthName}}</h2>
+<button onClick="{{nextMonth}}" aria-label="Bulan berikutnya" style="width: 48px; height: 48px; border: 4px solid var(--acc); background: transparent; padding: 0"><svg aria-hidden="true" viewBox="0 0 8 8" width="24" height="24" style="margin: 0 auto"><path fill="var(--acc)" d="M3 0H1v2h1v1h1v2H2v1H1v2h2V7h1V6h1V5h1V3H5V2H4V1H3z"></path></svg></button></div><div style="font-size: 17px">{{note}}</div></div>
+<div class="hub" style="margin-top: 32px">
+<div class="step" style="width: min(100%, 300px); box-sizing: border-box; background: #35197F; color: #fff; padding: 13px 38px 11px; font-weight: 800; font-size: 18px">ZAMERA KPI</div>
+<div style="background: #35197F; padding: 60px clamp(14px, 3vw, 32px) 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 46px 18px">
+<sc-for list="{{folders}}" as="d">
+<button class="fold" onClick="{{d.open}}">
+<span class="ear step" style="background: {{d.dark}}"></span>
+<span class="back" style="background: {{d.dark}}"></span>
+<span class="paper p1" style="opacity: {{d.has}}">{{d.p1}}</span>
+<span class="paper p2" style="opacity: {{d.has}}; top: 66px">{{d.p2}}</span>
+<span class="front" style="background: {{d.c}}; color: {{d.t}}"><span style="font-weight: 900; font-size: 20px; line-height: 1.2">{{d.name}}</span><span style="font-weight: 900; font-size: 26px; line-height: 1.25">{{d.avg}}</span><span style="font-size: 15px; font-weight: 600">{{d.short}}</span></span>
+</button>
+</sc-for>
+</div>
+<button class="pocket" onClick="{{hub.open}}">
+<span style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-weight: 900; line-height: 1.1"><span style="font-size: clamp(30px, 4vw, 46px); letter-spacing: -0.02em">Zamera Studio</span><span style="font-size: clamp(30px, 4vw, 46px)">{{hub.avg}}</span></span>
+<span style="display: block; margin-top: 6px; font-size: 18px; font-weight: 600">{{hub.info}}</span>
+<span aria-hidden="true" style="margin-top: 18px; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px"><sc-for list="{{hub.blocks}}" as="b"><span style="display: block; height: 22px; background: #fff; opacity: {{b.o}}"></span></sc-for></span>
+<span style="display: block; margin-top: 16px; font-size: 17px">{{hub.todo}}</span>
+</button>
+</div>
+</sc-if>
+<sc-if value="{{inside}}">
+<div style="display: flex; flex-wrap: wrap; gap: 14px 24px; justify-content: space-between; align-items: center"><button onClick="{{back}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: transparent; color: var(--ink)">Semua folder</button><div style="display: flex; align-items: center; gap: 12px"><button onClick="{{prev}}" disabled="{{noPrev}}" aria-label="Bulan sebelumnya" style="width: 48px; height: 48px; border: 4px solid var(--acc); background: transparent; padding: 0; opacity: {{prevDim}}"><svg aria-hidden="true" viewBox="0 0 8 8" width="24" height="24" style="margin: 0 auto"><path fill="var(--acc)" d="M5 0h2v2H6v1H5v2h1v1h1v2H5V7H4V6H3V5H2V3h1V2h1V1h1z"></path></svg></button>
+<h2 style="margin: 0; font-weight: 800; font-size: clamp(22px, 2.6vw, 28px); line-height: 1.2">{{monthName}}</h2>
+<button onClick="{{nextMonth}}" aria-label="Bulan berikutnya" style="width: 48px; height: 48px; border: 4px solid var(--acc); background: transparent; padding: 0"><svg aria-hidden="true" viewBox="0 0 8 8" width="24" height="24" style="margin: 0 auto"><path fill="var(--acc)" d="M3 0H1v2h1v1h1v2H2v1H1v2h2V7h1V6h1V5h1V3H5V2H4V1H3z"></path></svg></button></div></div>
+<div class="masuk" style="margin-top: 28px; display: flex; flex-wrap: wrap; gap: 14px 24px; justify-content: space-between; align-items: flex-end">
+<div><h2 style="margin: 0; font-weight: 900; font-size: 44px; line-height: 1.1; letter-spacing: -0.02em">{{div.name}}</h2><div aria-live="polite" style="margin-top: 6px; font-size: 18px">{{div.info}}{{saved}}</div></div>
+<button onClick="{{add}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #fff">Tambah KPI</button>
+</div>
+<sc-if value="{{listOn}}">
+<div style="margin-top: 22px; display: flex; flex-wrap: wrap; gap: 12px 28px">
+<div role="group" aria-label="Tampilan" style="display: flex"><sc-for list="{{modes}}" as="m"><button aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="border: 0; border-bottom: 4px solid {{m.line}}; background: none; min-height: 44px; padding: 0 14px; font-weight: 800; font-size: 17px; color: {{m.fg}}">{{m.name}}</button></sc-for></div>
+<div role="group" aria-label="Saring menurut PIC" style="display: flex; flex-wrap: wrap"><sc-for list="{{who}}" as="m"><button aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="border: 0; border-bottom: 4px solid {{m.line}}; background: none; min-height: 44px; padding: 0 14px; font-weight: 600; font-size: 17px; color: {{m.fg}}">{{m.name}}</button></sc-for></div>
+</div>
+<sc-for list="{{groups}}" as="g">
+<h3 style="margin: 28px 0 0; font-weight: 800; font-size: 20px; line-height: 1.3">{{g.name}}</h3>
+<div style="padding-top: 0">
+<sc-for list="{{g.rows}}" as="r">
+<div class="row {{r.cls}}" style="color: {{r.t}}; animation-delay: {{r.delay}}"><div class="lift">
+<button class="head" aria-expanded="{{r.on}}" onClick="{{r.toggle}}">
+<span class="step" style="background: {{r.c}}; font-weight: 800; font-size: 18px; line-height: 1.35">{{r.judul}}</span>
+<span class="step" style="flex: none; background: {{r.c}}; display: flex; gap: 16px; align-items: baseline"><span class="meta" style="font-weight: 600">{{r.meta}}</span><span style="font-weight: 900; font-size: 18px">{{r.persen}}%</span></span>
+</button>
+<div class="det" style="background: {{r.c}}"><div><div style="padding: 14px 34px 8px; display: flex; flex-wrap: wrap; gap: 20px 48px">
+<div style="flex: 2 1 300px"><p style="margin: 0; font-size: 18px; max-width: 60ch">{{r.desk}}</p>
+<label style="display: block; margin-top: 18px; font-weight: 800">Progres {{r.persen}}%<input type="range" min="0" max="100" value="{{r.persen}}" onChange="{{r.slide}}" style="accent-color: {{r.t}}"></label></div>
+<dl style="flex: 1 1 240px; margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 18px; align-content: start"><dt style="font-weight: 800">Target</dt><dd style="margin: 0">{{r.target}}</dd><dt style="font-weight: 800">Kategori</dt><dd style="margin: 0">{{r.kat}}</dd><dt style="font-weight: 800">PIC</dt><dd style="margin: 0">{{r.pic}}</dd><dt style="font-weight: 800">Tenggat</dt><dd style="margin: 0">{{r.tgl}}</dd></dl>
+<button onClick="{{r.edit}}" style="flex: none; align-self: flex-end; font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 0; background: #fff; color: #111014">Ubah KPI</button>
+</div></div></div>
+<div class="lip" style="background: {{r.c}}"></div>
+</div></div>
+</sc-for>
+</div>
+</sc-for>
+<sc-if value="{{empty}}">
+<div style="margin-top: 28px; border: 4px dashed #8F909B; padding: 36px clamp(20px, 4vw, 40px)"><h3 style="margin: 0; font-weight: 800; font-size: 24px; line-height: 1.3">Folder {{monthName}} masih kosong</h3><p style="margin: 8px 0 20px; font-size: 18px; max-width: 58ch">Buat KPI baru, atau salin dari {{prevName}} lalu sesuaikan. KPI yang disalin mulai dari 0%.</p><div style="display: flex; flex-wrap: wrap; gap: 12px"><button onClick="{{add}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #fff">Tambah KPI</button><button onClick="{{copy}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: transparent; color: var(--ink)">Salin dari {{prevName}}</button></div></div>
+</sc-if>
+</sc-if>
+<sc-if value="{{formOn}}">
+<div style="margin-top: 40px"><div class="head" style="color: {{f.t}}"><span class="step" style="background: {{f.c}}; font-weight: 800; font-size: 18px; line-height: 1.35">{{f.tab}}</span><span class="step" style="flex: none; background: {{f.c}}; font-weight: 900; font-size: 18px">{{f.persen}}%</span></div>
+<div style="background: {{f.c}}; padding: 14px"><div style="background: var(--card); padding: clamp(18px, 3vw, 32px); display: flex; flex-direction: column; gap: 20px">
+<h3 style="margin: 0; font-weight: 800; font-size: 24px; line-height: 1.3">{{f.head}}</h3>
+<div><label for="f-judul" style="display: block; font-weight: 600; margin-bottom: 6px">Judul KPI</label><input id="f-judul" class="fld" value="{{f.judul}}" onChange="{{set.judul}}" placeholder="Contoh: Posting 8 konten animasi"></div>
+<div><label for="f-desk" style="display: block; font-weight: 600; margin-bottom: 6px">Deskripsi</label><textarea id="f-desk" class="fld" rows="3" value="{{f.desk}}" onChange="{{set.desk}}" placeholder="Apa yang harus dikerjakan"></textarea></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 20px">
+<div><label for="f-target" style="display: block; font-weight: 600; margin-bottom: 6px">Target</label><input id="f-target" class="fld" value="{{f.target}}" onChange="{{set.target}}" placeholder="Contoh: 8 konten"></div>
+<div><label for="f-tgl" style="display: block; font-weight: 600; margin-bottom: 6px">Tenggat</label><input id="f-tgl" class="fld" value="{{f.tgl}}" onChange="{{set.tgl}}" placeholder="" type="date"></div>
+<div><label for="f-kat" style="display: block; font-weight: 600; margin-bottom: 6px">Kategori</label><input id="f-kat" class="fld" value="{{f.kat}}" onChange="{{set.kat}}" placeholder="Pilih atau tulis baru" list="dl-kat"></div>
+<div><label for="f-pic" style="display: block; font-weight: 600; margin-bottom: 6px">PIC</label><input id="f-pic" class="fld" value="{{f.pic}}" onChange="{{set.pic}}" placeholder="Pilih atau tulis nama" list="dl-pic"></div>
+</div>
+<div><label for="f-persen" style="display: block; font-weight: 600; margin-bottom: 6px">Progres {{f.persen}}%</label><input id="f-persen" type="range" min="0" max="100" value="{{f.persen}}" onChange="{{set.persen}}" style="accent-color: var(--acc)"></div>
+<div role="alert" style="font-weight: 800; color: var(--err)">{{f.err}}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px"><button onClick="{{save}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #fff">Simpan KPI</button><button onClick="{{cancel}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: transparent; color: var(--ink)">Batal</button><sc-if value="{{f.old}}"><button onClick="{{del}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--err); background: transparent; color: var(--err); margin-left: auto">{{f.delText}}</button></sc-if></div>
+</div></div></div>
+</sc-if>
+</sc-if>
+</main>
+</sc-if>
+</div>`;
+Situs.mulai(Halaman, TEMPLATE);

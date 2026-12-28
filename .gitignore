@@ -1,0 +1,4 @@
+data-awal*.sql
+*.local.*
+.env*
+.DS_Store

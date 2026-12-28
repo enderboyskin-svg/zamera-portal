@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>KPI | Zamera Studio</title>
+<link rel="icon" href="assets/ikon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;800;900&display=swap">
+<style>
+:root,.day{--bg:#E9E9EC;--ink:#111014;--card:#fff;--line:#CBCDD7;--acc:#4B2BA6;--accbg:#4B2BA6;--tile:#668DCB;--grout:#D3DDEF;--hatch:#D5D7DF;--err:#A3203F;--coal:#26242D;--coal1:#4A4755;--coal2:#1F1D26}
+.night{--bg:#15131D;--ink:#F1EFF7;--card:#231F31;--line:#454059;--acc:#B9A3F0;--accbg:#6A48D1;--tile:#2C4270;--grout:#4C669A;--hatch:#2B273A;--err:#FF94AB;--coal:#5A566B;--coal1:#645F78;--coal2:#3A3648;color-scheme:dark}
+.night .room svg{filter:brightness(.62) saturate(.9);transition:filter .25s}
+.night .room:hover svg,.night .room:focus-visible svg{filter:none}
+body{margin:0}
+a{color:var(--ink)}a:hover{color:var(--ink);text-decoration:underline}
+button{font:inherit;color:inherit;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:4px solid var(--acc);outline-offset:2px}
+.fold{position:relative;height:196px;width:100%;border:0;background:none;padding:0;text-align:left;perspective:800px}
+.fold span{display:block}
+.fold .back,.fold .paper,.fold .front{position:absolute;transition:transform .6s cubic-bezier(.3,.75,.25,1)}
+.fold .p2{transition-delay:.05s}
+.fold .p1{transition-delay:.12s}
+.fold .back{inset:24px 0 0}
+.fold .ear{position:absolute;left:0;top:0;width:46%;height:26px}
+.fold .paper{color:#111014;left:8%;right:8%;top:52px;height:120px;background:#fff;border:2px solid #111014;box-sizing:border-box;padding:7px 10px;font-size:14px;line-height:1.5;overflow:hidden}
+.fold .front{left:0;right:0;bottom:0;height:112px;box-sizing:border-box;padding:14px 16px;transform-origin:50% 100%;border-top:4px solid rgba(255,255,255,.45)}
+.fold:hover .p1,.fold:focus-visible .p1{transform:translateY(-50px) rotate(-2deg)}
+.fold:hover .p2,.fold:focus-visible .p2{transform:translateY(-16px) rotate(2deg)}
+.fold:hover .front,.fold:focus-visible .front{transform:rotateX(-24deg)}
+.fold .front{height:104px;padding:10px 14px 18px}
+.fold .paper{font-size:13px}
+.pocket{position:relative;z-index:2;display:block;width:100%;box-sizing:border-box;margin-top:-10px;border:0;border-top:5px solid #A58BEA;background:#5F3CC4;color:#fff;text-align:left;padding:22px clamp(18px,3vw,32px) 28px;transform-origin:50% 100%;transition:transform .6s cubic-bezier(.3,.75,.25,1)}
+.hub{perspective:1400px}
+.pocket:hover,.pocket:focus-visible{transform:rotateX(-9deg)}
+.hub .fold{transition:transform .6s cubic-bezier(.3,.75,.25,1)}
+.hub:has(.pocket:hover) .fold{transform:translateY(-14px)}
+.step{clip-path:polygon(0 100%,0 calc(100% - 8px),6px calc(100% - 8px),6px calc(100% - 18px),12px calc(100% - 18px),12px 12px,18px 12px,18px 4px,26px 4px,26px 0,calc(100% - 26px) 0,calc(100% - 26px) 4px,calc(100% - 18px) 4px,calc(100% - 18px) 12px,calc(100% - 12px) 12px,calc(100% - 12px) calc(100% - 18px),calc(100% - 6px) calc(100% - 18px),calc(100% - 6px) calc(100% - 8px),100% calc(100% - 8px),100% 100%)}
+.row{position:relative;margin-top:-60px;filter:drop-shadow(0 -3px 0 var(--bg));animation:up .65s cubic-bezier(.22,.8,.3,1) backwards}
+@keyframes up{from{opacity:0;transform:translateY(46px)}}
+.lift{transition:transform .45s cubic-bezier(.3,.75,.25,1)}
+.row:hover .lift{transform:translateY(-12px)}
+.row.on .lift,.row.on:hover .lift{transform:none}
+.head{position:relative;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;width:100%;border:0;background:none;padding:0;text-align:left}
+.head .step{padding:11px 34px 9px;min-height:46px;box-sizing:border-box}
+.lip{height:76px}
+.det{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .55s cubic-bezier(.3,.75,.25,1),visibility .55s}
+.row.on .det{grid-template-rows:1fr;visibility:visible}
+.det>div{overflow:hidden;min-height:0}
+.fld{width:100%;box-sizing:border-box;min-height:48px;border:3px solid var(--ink);border-radius:0;background:var(--card);color:var(--ink);font:inherit;padding:9px 12px}
+.fld:focus-visible,input[type=range]:focus-visible{outline:4px solid var(--acc);outline-offset:2px}
+input[type=range]{accent-color:var(--ink);height:32px;width:100%;margin:0}
+.head:focus-visible{outline-offset:-4px}
+@media (max-width:640px){.meta{display:none}.row{margin-top:-94px}.lip{height:114px}.head .step{padding:10px 24px 8px}}
+.row.first{margin-top:16px}
+@media (prefers-reduced-motion:reduce){.row{animation:none}.fold span,.lift,.det,.pocket,.hub .fold{transition:none}}
+header,main,.hub,.masuk{animation:masuk .6s cubic-bezier(.22,.8,.3,1)}
+@keyframes masuk{from{opacity:0;transform:translateY(24px)}}
+.day,.night{transition:background-color .4s,color .4s}
+@media (prefers-reduced-motion:reduce){header,main,.hub,.masuk{animation:none}.day,.night{transition:none}}
+.tile{background-color:var(--tile);background-image:linear-gradient(var(--grout) 4px,transparent 4px),linear-gradient(90deg,var(--grout) 4px,transparent 4px);background-size:44px 44px}
+svg{shape-rendering:crispEdges;display:block}
+#kabar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;max-width:min(92vw,520px);background:#121015;color:#ffffff;padding:12px 18px;font:600 16px/1.4 'Noto Sans',system-ui,sans-serif}
+#kabar[hidden]{display:none}
+#akar:empty::before{content:"Sebentar...";display:block;padding:40px 24px;font:600 18px 'Noto Sans',system-ui,sans-serif}
+</style>
+</head>
+<body>
+<div id="akar"></div>
+<script src="assets/config.js"></script>
+<script src="assets/mesin.js"></script>
+<script src="assets/gudang.js"></script>
+<script src="assets/hal-kpi.js"></script>
+</body>
+</html>
