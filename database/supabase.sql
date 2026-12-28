@@ -32,7 +32,7 @@ revoke all on public.anggota, public.simpanan, public.akses, public.keadaan from
 
 -- Naikkan versi supaya halaman yang sedang terbuka tahu ada yang berubah
 create or replace function public.tandai_berubah() returns trigger language plpgsql security definer set search_path = '' as $$
-begin update public.keadaan set versi = versi + 1; return null; end $$;
+begin update public.keadaan set versi = versi + 1 where satu; return null; end $$;
 drop trigger if exists berubah on public.anggota; create trigger berubah after insert or update or delete on public.anggota for each statement execute function public.tandai_berubah();
 drop trigger if exists berubah on public.simpanan; create trigger berubah after insert or update or delete on public.simpanan for each statement execute function public.tandai_berubah();
 drop trigger if exists berubah on public.akses; create trigger berubah after insert or update or delete on public.akses for each statement execute function public.tandai_berubah();
