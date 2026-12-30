@@ -66,7 +66,7 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 <div style="background: var(--accbg); padding: 14px"><div style="background: var(--card); padding: clamp(20px, 3vw, 32px); display: flex; flex-direction: column; gap: 18px">
 <h2 style="margin: 0; font-weight: 900; font-size: 28px; line-height: 1.2">{{judul}}</h2><p style="margin: -8px 0 0; font-size: 17px">{{sub}}</p>
 
-<sc-if value="{{isian}}"><div><label for="a-user" style="display: block; font-weight: 600; margin-bottom: 6px">Username</label><input id="a-user" class="fld" value="{{f.user}}" onChange="{{set.user}}" placeholder="Contoh: admin" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+<sc-if value="{{isian}}"><div><label for="a-user" style="display: block; font-weight: 600; margin-bottom: 6px">Username atau email</label><input id="a-user" class="fld" value="{{f.user}}" onChange="{{set.user}}" placeholder="Contoh: admin" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
 <div><div style="display: flex; justify-content: space-between; align-items: center"><label for="a-sandi" style="font-weight: 600">Password</label><button onClick="{{intip}}" style="border: 0; background: none; padding: 0; min-height: 44px; font-weight: 700; text-decoration: underline">{{intipTeks}}</button></div><input id="a-sandi" class="fld" type="{{tipe}}" value="{{f.sandi}}" onChange="{{set.sandi}}" autocomplete="current-password"></div></sc-if>
 
 <div role="alert" style="font-weight: 800; color: var(--err)">{{err}}</div>

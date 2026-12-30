@@ -62,7 +62,7 @@ begin
   if u = '' then raise exception 'Akun harus memakai email'; end if;
   if (select count(*) from public.anggota) >= 15 then raise exception 'Sudah penuh, maksimal 15 akun'; end if;
   insert into public.anggota (id, username, nama, role)
-  values (new.id, u, left(initcap(u), 40), case u when 'owner' then 'Owner' when 'admin' then 'Admin' else 'Tim' end);
+  values (new.id, case when lower(new.email) like '%@zamera.example' then u else lower(new.email) end, left(initcap(u), 40), case u when 'owner' then 'Owner' when 'admin' then 'Admin' else 'Tim' end);
   return new;
 end $$;
 drop trigger if exists akun_baru on auth.users;
@@ -172,6 +172,20 @@ begin
   if not exists (select 1 from public.anggota where role = 'Owner' and aktif) then raise exception 'Harus ada minimal satu owner yang aktif' using errcode = '22023'; end if;
 end $$;
 
+-- Owner mengganti nama login: username biasa (jadi nama@zamera.example) atau email asli. Passwordnya tetap
+create or replace function public.atur_login(p_id uuid, p_login text) returns void language plpgsql security definer set search_path = '' as $$
+declare l text := lower(trim(p_login)); e text;
+begin
+  perform public.pastikan_owner(); perform pg_advisory_xact_lock(20261228);
+  e := case when l like '%@%' then l else l || '@zamera.example' end;
+  if length(e) > 200 or e !~ '^[a-z0-9][a-z0-9._%+-]*@[a-z0-9-]+(\.[a-z0-9-]+)+$' then raise exception 'Nama login tidak sesuai. Pakai huruf, angka, atau email lengkap' using errcode = '22023'; end if;
+  if not exists (select 1 from public.anggota where id = p_id) then raise exception 'Akun tidak ditemukan' using errcode = '22023'; end if;
+  if exists (select 1 from auth.users where lower(email) = e and id <> p_id) then raise exception 'Nama login itu sudah dipakai akun lain' using errcode = '22023'; end if;
+  update auth.users set email = e, updated_at = now() where id = p_id;
+  update auth.identities set identity_data = identity_data || jsonb_build_object('email', e), updated_at = now() where user_id = p_id and provider = 'email';
+  update public.anggota set username = case when e like '%@zamera.example' then split_part(e, '@', 1) else e end where id = p_id;
+end $$;
+
 create or replace function public.atur_izin(p_role text, p_izin text, p_boleh boolean) returns void language plpgsql security definer set search_path = '' as $$
 begin
   perform public.pastikan_owner();
@@ -179,5 +193,5 @@ begin
   update public.akses set izin = jsonb_set(izin, array[p_izin], to_jsonb(p_boleh)) where role = p_role;
 end $$;
 
-revoke all on function public.tandai_berubah(), public.akun_baru(), public.punya_izin(text), public.inti(jsonb, text[]), public.pastikan_owner(), public.catat(uuid, text, text, jsonb, jsonb), public.lihat_riwayat(uuid, timestamptz), public.ambil(bigint), public.simpan(text, jsonb, bigint), public.atur_anggota(uuid, text, text, boolean), public.atur_izin(text, text, boolean) from public, anon, authenticated;
-grant execute on function public.lihat_riwayat(uuid, timestamptz), public.ambil(bigint), public.simpan(text, jsonb, bigint), public.atur_anggota(uuid, text, text, boolean), public.atur_izin(text, text, boolean) to authenticated;
+revoke all on function public.tandai_berubah(), public.akun_baru(), public.punya_izin(text), public.inti(jsonb, text[]), public.pastikan_owner(), public.catat(uuid, text, text, jsonb, jsonb), public.lihat_riwayat(uuid, timestamptz), public.ambil(bigint), public.simpan(text, jsonb, bigint), public.atur_anggota(uuid, text, text, boolean), public.atur_login(uuid, text), public.atur_izin(text, text, boolean) from public, anon, authenticated;
+grant execute on function public.lihat_riwayat(uuid, timestamptz), public.ambil(bigint), public.simpan(text, jsonb, bigint), public.atur_anggota(uuid, text, text, boolean), public.atur_login(uuid, text), public.atur_izin(text, text, boolean) to authenticated;

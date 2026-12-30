@@ -2,6 +2,12 @@
 // lalu padanannya diambil dari kamus di bawah. {0}, {1} adalah isian. Dua pilihan [satu, banyak] mengikuti angka di {0}.
 'use strict';
 const EN = {
+  "Username atau email": "Username or email",
+  "Nama login boleh username atau email. Passwordnya tidak berubah.": "You can use a username or an email to log in. The password stays the same.",
+  "Nama login belum diisi.": "Enter a username or email.",
+  "Mulai sekarang masuk dengan {0}. Passwordnya tetap.": "From now on, log in with {0}. The password is the same.",
+  "Nama login tidak sesuai. Pakai huruf, angka, atau email lengkap": "That login name isn't valid. Use letters, numbers or a full email",
+  "Nama login itu sudah dipakai akun lain": "Another account already uses that login name",
   "Batalkan selesai": "Mark as not done",
   "Belum selesai": "Not done yet",
   "Waktu": "Time",
@@ -642,7 +648,6 @@ const EN = {
   "{0} dinonaktifkan dan tidak bisa masuk.": "{0} is turned off and can't log in.",
   "{0} bisa masuk lagi.": "{0} can log in again.",
   "Ubah akun": "Edit account",
-  "Username tidak berubah.": "The username stays the same.",
   "Nama belum diisi.": "Enter a name.",
   "Akun {0} sudah diubah.": "{0}'s account was updated.",
   "DAFTAR AKUN": "ACCOUNTS",

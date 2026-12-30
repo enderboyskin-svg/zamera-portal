@@ -28,7 +28,7 @@ const Gudang = {
   },
   async panggil(nama, isi) { return this.minta('/rest/v1/rpc/' + nama, isi, { token: await this.token() }); },
   async keluar() { const t = this.sesi && this.sesi.akses; this.simpanSesi(null); if (t) try { await this.minta('/auth/v1/logout', {}, { token: t }); } catch (e) {} location.replace('index.html'); },
-  async gantiSandi(lama, baru) { await this.minta('/auth/v1/token?grant_type=password', { email: this.sesi.email, password: lama }); await this.minta('/auth/v1/user', { password: baru }, { metode: 'PUT', token: await this.token() }); },
+  async gantiSandi(lama, baru) { await this.minta('/auth/v1/token?grant_type=password', { email: this.surel(this.keadaan.saya.username), password: lama }); await this.minta('/auth/v1/user', { password: baru }, { metode: 'PUT', token: await this.token() }); },
 
   // ---------- data
   siap() { try { this.sesi = JSON.parse(this.lokal.get('zamera-masuk') || 'null'); } catch (e) {} return !!(KONFIG.url && KONFIG.anon); },
