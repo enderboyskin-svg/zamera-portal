@@ -61,6 +61,7 @@ const Gudang = {
       this.server[k] = s; if (!this.sama(hasil, this.sini[k])) { this.sini[k] = this.salin(hasil); isiBaru = true; }
     }
     if (isiBaru) this.hitungOmzet();
+    Setelan.terap(this.sini.setelan);
     return berubah || isiBaru;
   },
   tulis(k, isi) { if (this.sama(this.sini[k], isi)) return; this.sini[k] = this.salin(isi); clearTimeout(this.tunda); this.tunda = setTimeout(() => this.kirim(), 400); },
@@ -88,7 +89,7 @@ const Gudang = {
   // ---------- dibaca halaman
   boleh(k) { const s = this.keadaan && this.keadaan.saya; if (!s) return false; return s.role === 'Owner' || !!(this.keadaan.akses[s.role] || {})[k]; },
   getItem(k) {
-    if (k === 'zamera-malam') return this.lokal.get(k);
+    if (k === 'zamera-malam') return this.lokal.get(k) ?? (Setelan.v.malam ? '1' : '0');
     if (k === 'zamera-sesi') return this.keadaan && this.keadaan.saya ? this.keadaan.saya.id : null;
     if (k === 'zamera-akun-1') return JSON.stringify({ isi: true, akses: this.keadaan ? this.keadaan.akses : {}, users: this.keadaan ? this.keadaan.anggota.map((a) => ({ id: a.id, nama: a.nama, user: a.username, role: a.role, aktif: a.aktif, sandi: 'ada' })) : [] });
     const n = this.SINKRON[k], v = this.sini[n]; if (!n || v === undefined) return null;
@@ -105,6 +106,7 @@ const Gudang = {
     this.hitungOmzet();
   },
   removeItem() {},
+  async simpanSetelan(o) { const isi = { ...Setelan.v, ...o }; this.tulis('setelan', isi); Setelan.terap(isi); await this.kirim(); Setelan.terap(this.sini.setelan || Setelan.AWAL); return Object.keys(o).every((k) => (this.sini.setelan || {})[k] === o[k]); },
   // Order selesai menambah omzet dan commission akunnya di KPI. Hanya dihitung oleh yang boleh melihat harga
   hitungOmzet() {
     const l = this.sini.kpi, u = this.sini['order-uang'], o = this.sini.order; if (!Array.isArray(l) || !u || !o || !this.boleh('uang')) return;

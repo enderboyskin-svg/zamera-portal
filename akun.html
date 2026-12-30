@@ -30,6 +30,16 @@ header,main,.hub,.masuk{animation:masuk .6s cubic-bezier(.22,.8,.3,1)}
 .fld:focus-visible{outline:4px solid var(--acc);outline-offset:2px}
 .tile{background-color:var(--tile);background-image:linear-gradient(var(--grout) 4px,transparent 4px),linear-gradient(90deg,var(--grout) 4px,transparent 4px);background-size:44px 44px}
 svg{shape-rendering:crispEdges;display:block}
+.atur{display:flex;gap:28px 44px;align-items:flex-start}.atur .isi{flex:1;min-width:0}
+.menu{flex:0 0 190px;display:flex;flex-direction:column;gap:4px;position:sticky;top:16px}
+.menu button{min-height:48px;padding:0 16px;border:0;text-align:left;font-weight:700;font-size:17px;white-space:nowrap}
+.menu button:hover{text-decoration:underline}
+.baris{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:12px 32px;align-items:center;padding:18px 0;border-top:2px solid var(--line)}
+.baris h3{margin:0;font-weight:800;font-size:18px}.baris p{margin:2px 0 0;font-size:16px;max-width:44ch}
+.opsi{display:flex;flex-wrap:wrap;gap:8px}.opsi button{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;font-weight:700;font-size:16px}
+.aku{margin:12px 0 0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 28px;font-size:18px}.aku dt{font-weight:800}.aku dd{margin:0}
+.luar{display:inline-flex;align-items:center;min-height:44px;font-weight:800;font-size:17px}
+@media (max-width:820px){.atur{flex-direction:column;align-items:stretch}.menu{position:static;flex:none;flex-direction:row;flex-wrap:wrap}.menu button{border:3px solid var(--line);min-height:44px;padding:0 12px;font-size:16px}.baris{grid-template-columns:minmax(0,1fr)}}
 #kabar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;max-width:min(92vw,520px);background:#121015;color:#ffffff;padding:12px 18px;font:600 16px/1.4 'Noto Sans',system-ui,sans-serif}
 #kabar[hidden]{display:none}
 #akar:empty::before{content:"Loading...";display:block;padding:40px 24px;font:600 18px 'Noto Sans',system-ui,sans-serif}
@@ -37,10 +47,11 @@ svg{shape-rendering:crispEdges;display:block}
 </head>
 <body>
 <div id="akar"></div>
-<script src="assets/config.js?v=5"></script>
-<script src="assets/bahasa.js?v=5"></script>
-<script src="assets/mesin.js?v=5"></script>
-<script src="assets/gudang.js?v=5"></script>
-<script src="assets/hal-akun.js?v=5"></script>
+<script src="assets/config.js?v=6"></script>
+<script src="assets/bahasa.js?v=6"></script>
+<script src="assets/setelan.js?v=6"></script>
+<script src="assets/mesin.js?v=6"></script>
+<script src="assets/gudang.js?v=6"></script>
+<script src="assets/hal-akun.js?v=6"></script>
 </body>
 </html>
