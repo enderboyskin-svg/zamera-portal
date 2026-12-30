@@ -120,18 +120,21 @@ const Gudang = {
   },
 };
 const Situs = {
-  // Cara menghitung progres KPI: slider (bawaan), hitung (3 dari 12), ceklis (daftar), tombol (tambah sekian persen)
-  nilaiKpi(x) {
-    if (x.cara !== 'hitung' && x.cara !== 'ceklis') return x;
-    const d = x.daftar || [], n = x.cara === 'hitung' ? x.n || 0 : d.filter((y) => y.ok).length, dari = x.cara === 'hitung' ? x.jumlah || 1 : d.length || 1;
+  // Cara menghitung progres KPI: slider (bawaan), hitung (tampil 3/12), tombol (tampil 25%), ceklis (daftar)
+  // hitung dan tombol sama-sama memakai n dari jumlah, bertambah sebesar langkah tiap ditekan
+  berhitung(x) { return x.cara === 'hitung' || x.cara === 'tombol'; },
+  lengkapKpi(x) { return x.cara === 'tombol' && !x.jumlah ? { ...x, jumlah: 100, n: x.persen || 0, langkah: x.langkah || 10 } : x; },
+  nilaiKpi(y) {
+    const x = this.lengkapKpi(y), hitung = this.berhitung(x); if (!hitung && x.cara !== 'ceklis') return x;
+    const d = x.daftar || [], n = hitung ? x.n || 0 : d.filter((y) => y.ok).length, dari = hitung ? x.jumlah || 1 : d.length || 1;
     return { ...x, persen: n >= dari ? 100 : Math.min(99, Math.round(n / dari * 100)) };
   },
   angkaKpi(x) { return x.cara === 'hitung' ? (x.n || 0) + '/' + (x.jumlah || 1) : x.cara === 'ceklis' ? (x.daftar || []).filter((y) => y.ok).length + '/' + (x.daftar || []).length : x.persen + '%'; },
   // Mulai lagi dari nol, dipakai saat KPI disalin
-  nolKpi(x) { const v = { ...x, persen: 0 }; if (x.cara === 'hitung') v.n = 0; if (x.cara === 'ceklis') v.daftar = (x.daftar || []).map((y) => ({ ...y, ok: false })); return v; },
+  nolKpi(y) { const x = this.lengkapKpi(y), v = { ...x, persen: 0 }; if (this.berhitung(x)) v.n = 0; if (x.cara === 'ceklis') v.daftar = (x.daftar || []).map((y) => ({ ...y, ok: false })); return v; },
   // Centang selesai di halaman Target, dan kembali ke angka sebelumnya kalau dibatalkan
-  balikKpi(x) {
-    const { was, ...v } = x, ceklis = x.cara === 'ceklis', hitung = x.cara === 'hitung', d = x.daftar || [];
+  balikKpi(y) {
+    const x = this.lengkapKpi(y), { was, ...v } = x, ceklis = x.cara === 'ceklis', hitung = this.berhitung(x), d = x.daftar || [];
     if (x.persen < 100) return { ...v, ...(hitung ? { n: x.jumlah || 1 } : ceklis ? { daftar: d.map((y) => ({ ...y, ok: true })) } : {}), persen: 100, was: hitung ? x.n || 0 : ceklis ? d.map((y) => !!y.ok) : x.persen };
     if (hitung) return this.nilaiKpi({ ...v, n: Number.isFinite(was) && was < x.jumlah ? was : 0 }); if (ceklis) return this.nilaiKpi({ ...v, daftar: d.map((y, i) => ({ ...y, ok: Array.isArray(was) && !was.every(Boolean) ? !!was[i] : false })) });
     return { ...v, persen: +was || 0 };
