@@ -148,7 +148,7 @@ if (lv.every((v, i) => v === this.goal(i))) { clearInterval(this.timer); this.se
 // Centang berarti 100%. Kalau dilepas, kembali ke persen sebelumnya
 flip(id) {
 const lv = this.state.lv || this.DIV.map((_, n) => this.goal(n));
-const items = this.state.items.map((x) => (x.id !== id ? x : x.persen >= 100 ? { ...x, persen: x.was || 0, was: undefined } : { ...x, was: x.persen, persen: 100 }));
+const items = this.state.items.map((x) => (x.id !== id ? x : Situs.balikKpi(x)));
 try { this.raw = JSON.stringify(items); Gudang.setItem(this.KEY, this.raw); } catch (e) {}
 this.setState({ items, lv }, () => this.pour());
 }
