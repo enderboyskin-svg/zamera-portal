@@ -2,6 +2,13 @@
 // lalu padanannya diambil dari kamus di bawah. {0}, {1} adalah isian. Dua pilihan [satu, banyak] mengikuti angka di {0}.
 'use strict';
 const EN = {
+  "Pasang sebagai aplikasi": "Install as an app",
+  "Kamu sedang membukanya sebagai aplikasi.": "You're using it as an app right now.",
+  "Portal bisa punya ikon sendiri di HP dan laptop, tanpa lewat browser.": "The portal can have its own icon on your phone and laptop, no browser needed.",
+  "Pasang di perangkat ini": "Install on this device",
+  "Buka di Safari, tekan Share, lalu Add to Home Screen.": "Open it in Safari, tap Share, then Add to Home Screen.",
+  "Buka di Chrome, tekan menu titik tiga, lalu Install app atau Add to Home screen.": "Open it in Chrome, tap the three-dot menu, then Install app or Add to Home screen.",
+  "Di Chrome, tekan ikon pasang di ujung kanan kolom alamat. Di Safari Mac, pilih File, lalu Add to Dock.": "In Chrome, press the install icon at the right end of the address bar. In Safari on Mac, choose File, then Add to Dock.",
   "Kurangi {0}": "Take away {0}",
   "Tambah {0}": "Add {0}",
   "Tampil 3/12, bertambah tiap ditekan": "Shows 3/12, goes up each time you press",
