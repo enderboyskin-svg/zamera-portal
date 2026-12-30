@@ -2,6 +2,11 @@
 // lalu padanannya diambil dari kamus di bawah. {0}, {1} adalah isian. Dua pilihan [satu, banyak] mengikuti angka di {0}.
 'use strict';
 const EN = {
+  "Batalkan selesai": "Mark as not done",
+  "Belum selesai": "Not done yet",
+  "Waktu": "Time",
+  "Lama": "Duration",
+  "Status": "Status",
   "Pasang sebagai aplikasi": "Install as an app",
   "Kamu sedang membukanya sebagai aplikasi.": "You're using it as an app right now.",
   "Portal bisa punya ikon sendiri di HP dan laptop, tanpa lewat browser.": "The portal can have its own icon on your phone and laptop, no browser needed.",
@@ -141,7 +146,6 @@ const EN = {
   "Buka Supabase": "Open Supabase",
   "Buka GitHub": "Open GitHub",
   "Hanya owner yang bisa mengubah pengaturan": "Only the owner can change the settings",
-  "Bagian: {0}": "Section: {0}",
   "Aku Bowie. Tekan Tambah timeline untuk mengisi jadwal.": "I'm Bowie. Press Add timeline to fill in the schedule.",
   "Tambah timeline": "Add timeline",
   "Tempel daftar": "Paste a list",

@@ -24,6 +24,7 @@ taps = 0;
 night = this.readNight();
 readNight() { try { return Gudang.getItem('zamera-malam') === '1'; } catch (e) { return false; } }
 componentDidMount() {
+document.addEventListener('keydown', (e) => this.tombolLayar(e));
 this.clock = setInterval(() => {
 const now = Math.floor(Date.now() / 300000);
 if (now !== this.slot) { this.slot = now; this.forceUpdate(); }
@@ -61,7 +62,7 @@ get HARI() { return Situs.HARI; }
 get BLN() { return Situs.BLN; }
 // Timeline Senin, 28 Desember dari pesan grup: [hari, divisi, pekerjaan, mulai, selesai, PIC, bagian]
 SEED = [];
-state = { day: Situs.hariIni(), mode: 'lihat', text: '', swap: false, picks: [], warn: '', draft: [], note: '', form: null, sure: false, items: this.load() };
+state = { day: Situs.hariIni(), mode: 'lihat', text: '', swap: false, picks: [], warn: '', draft: [], note: '', buka: null, form: null, sure: false, items: this.load() };
 load() {
 try { const v = JSON.parse(Gudang.getItem(this.KEY)); if (Array.isArray(v)) return v; } catch (e) {}
 return this.SEED.map(([day, d, judul, a, b, pic, bag], i) => ({ id: i + 1, day, d, judul, a, b, pic, bag, done: false }));
@@ -154,6 +155,38 @@ if (k === 'a') f.b = Math.min(1439, baru + Math.max(1, this.menit(f.b) - lama)) 
 f[k] = baru / 60; this.setState({ form: f });
 };
 }
+// Folder yang ditekan membesar ke tengah layar, dan mengecil lagi ke tempatnya saat ditutup
+gerak() { return Setelan.v.gerak && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 420 : 0; }
+bingkai(dari, ke) { const a = dari.getBoundingClientRect(), b = ke.getBoundingClientRect(), s = Math.max(0.08, a.width / b.width); return { transformOrigin: '0 0', transform: 'translate(' + (a.left - b.left) + 'px,' + (a.top - b.top) + 'px) scale(' + s + ')', opacity: 0.35 }; }
+bukaDetail(id, kotak) {
+this.setState({ buka: id, form: null, sure: false });
+requestAnimationFrame(() => {
+const l = document.querySelector('.lembar'), t = document.querySelector('.tirai'), ms = this.gerak(); if (!l) return;
+if (ms && kotak) { l.animate([this.bingkai(kotak, l), { transformOrigin: '0 0', transform: 'none', opacity: 1 }], { duration: ms, easing: 'cubic-bezier(.2,.85,.25,1)' }); t.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: 'ease-out' }); }
+const x = l.querySelector('.tutup'); if (x) x.focus({ preventScroll: true });
+});
+}
+tutupDetail() {
+if (this.menutup || this.state.buka === null) return;
+const id = this.state.buka, l = document.querySelector('.lembar'), t = document.querySelector('.tirai'), k = document.querySelector('.kotak[data-id="' + id + '"]'), ms = this.gerak() * 0.7;
+const beres = () => { this.menutup = false; this.setState({ buka: null, form: null, sure: false }); requestAnimationFrame(() => { const n = document.querySelector('.kotak[data-id="' + id + '"] .nama'); if (n) n.focus({ preventScroll: true }); }); };
+if (!ms || !l || !k) { beres(); return; }
+this.menutup = true; t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in', fill: 'forwards' });
+l.animate([{ transformOrigin: '0 0', transform: 'none', opacity: 1 }, this.bingkai(k, l)], { duration: ms, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' }).onfinish = beres;
+}
+tombolLayar(e) {
+if (this.state.buka === null) return;
+if (e.key === 'Escape') { e.preventDefault(); if (this.state.form) this.setState({ form: null, sure: false }); else this.tutupDetail(); return; }
+if (e.key !== 'Tab') return;
+const f = [...document.querySelectorAll('.lembar button, .lembar input, .lembar select')], a = document.activeElement; if (!f.length) return;
+if (!f.includes(a) || (e.shiftKey ? a === f[0] : a === f[f.length - 1])) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
+}
+detail(src, own, drafting) {
+const S = this.state, x = S.buka === null ? null : src.find((y) => y.id === S.buka); if (!x) return { adaBuka: false };
+const [akun, c, fg] = this.DIVS[x.d], ubah = !!S.form;
+return { adaBuka: true, bisaUbah: own && !ubah, ubahOn: ubah, tutup: () => this.tutupDetail(), luar: (e) => { if (e.target.classList.contains('layar') && !this.state.form) this.tutupDetail(); }, bukaUbah: () => { this.setState({ form: { ...x }, sure: false }); setTimeout(() => { const s = document.querySelector('.ubah'); if (s) s.scrollIntoView({ block: 'nearest', behavior: this.gerak() ? 'smooth' : 'auto' }); }, 30); },
+z: { judul: this.rapi(x.judul), jam: this.jam(x.a) + '-' + this.jam(x.b), c, fg, status: x.done ? T('Selesai') : T('Belum selesai'), rinci: [[T('Akun'), Bahasa.label(akun)], [T('Dikerjakan oleh'), x.pic || T('Tanpa PIC')], ...(x.day ? [[T('Tanggal'), this.long(x.day)]] : []), [T('Waktu'), T('{0} sampai {1}', this.jam(x.a), this.jam(x.b))], [T('Lama'), this.lama(x.b - x.a)], ...(x.bag ? [[T('Bagian'), Bahasa.label(x.bag)]] : []), ...(drafting ? [] : [[T('Status'), x.done ? T('Selesai') : T('Belum selesai')]])].map(([k, v]) => ({ k, v })), bisaCentang: !drafting && !ubah, on: x.done ? 'true' : 'false', tombol: x.done ? T('Batalkan selesai') : T('Tandai selesai'), centang: () => this.put(S.items.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)), {}) } };
+}
 page() {
 const S = this.state, own = this.boleh('timeline'), F = S.form, drafting = S.mode === 'draft';
 const w = this.week(S.day), src = drafting ? S.draft : S.items.filter((x) => x.day === S.day);
@@ -170,7 +203,7 @@ baris.sort((p, q) => p.x.a - q.x.a || p.k - q.k).forEach(({ x, k }) => {
 const [akun, c, fg] = this.DIVS[x.d], done = x.done && !drafting;
 blocks.push({ ...x, akun: Bahasa.label(akun), judul: this.rapi(x.judul), tip: [this.rapi(x.judul), T('{0} sampai {1}', this.jam(x.a), this.jam(x.b)), Bahasa.label(x.bag)].filter(Boolean).join(', '), jam: this.jam(x.a) + '-' + this.jam(x.b), col: this.menit(x.a) - dari * 60 + 2 + ' / ' + (tepi(x) - dari * 60 + 2), row: row + k, bg: done ? 'color-mix(in srgb, ' + c + ' 38%, var(--bg))' : c, fg: done ? 'var(--ink)' : fg, edge: done ? c : '#6B6878',
 done, deco: done ? 'line-through' : 'none', box: done ? 'var(--ink)' : 'transparent', ink: done ? 'var(--bg)' : fg, mark: done ? 1 : 0, tickOn: !drafting, label: T(done ? 'Batalkan selesai: {0}' : 'Tandai selesai: {0}', x.judul),
-tick: () => this.put(S.items.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)), {}), edit: () => this.setState({ form: { ...x }, sure: false }) });
+tick: () => this.put(S.items.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)), {}), sembunyi: S.buka === x.id ? 0 : 1, edit: (e) => this.bukaDetail(x.id, e.target.closest('.kotak')) });
 });
 const n = Math.max(1, ...baris.map((q) => q.k + 1)); rows.push({ name: Bahasa.label(name), row: row + ' / ' + (row + n) }); row += n;
 });
@@ -188,7 +221,7 @@ picks: w.map((x) => ({ ...chip(S.picks.includes(x)), name: this.HARI[this.date(x
 swaps: [[T('Tambahkan'), false], [T('Ganti jadwal lama'), true]].map(([name, v]) => ({ ...chip(S.swap === v), name, pick: () => this.setState({ swap: v, warn: '' }) })), hasOld: S.items.some((x) => S.picks.includes(x.day)), arrange: () => this.arrange(), fromKpi: () => { const l = this.kpi(); this.setState(l.length ? { text: (S.text.trim() ? S.text.trim() + '\n' : '') + l.join('\n'), warn: '' } : { warn: T('Tidak ada KPI yang belum selesai di bulan ini.') }); },
 one: () => this.setState({ mode: 'lihat', form: { judul: '', d: 0, a: mulai, b: mulai + 1, pic: '', day: S.day } }), close: () => this.setState({ mode: 'lihat', draft: [], warn: '', form: null }), redo: () => this.setState({ mode: 'buat', warn: '' }),
 insert: () => { let id = Date.now(); this.put([...S.items.filter((x) => !S.swap || !S.picks.includes(x.day)), ...S.picks.flatMap((x) => S.draft.map((y) => ({ ...y, id: id++, day: x })))], { mode: 'lihat', draft: [], text: '', day: S.picks.includes(S.day) ? S.day : S.picks[0] }); },
-formOn: !!F, adaTgl: !!F && !drafting, bagian: F && F.bag ? T('Bagian: {0}', Bahasa.label(F.bag)) : '', bentrok: bentrok.length ? T('{0} sudah punya jadwal di jam ini: {1}.', bentrok[0].pic, bentrok.map((x) => x.judul + ' (' + T('{0} sampai {1}', this.jam(x.a), this.jam(x.b)) + ')').join(', ')) : '',
+formOn: !!F && !F.id, ...this.detail(src, own, drafting), adaTgl: !!F && !drafting, bentrok: bentrok.length ? T('{0} sudah punya jadwal di jam ini: {1}.', bentrok[0].pic, bentrok.map((x) => x.judul + ' (' + T('{0} sampai {1}', this.jam(x.a), this.jam(x.b)) + ')').join(', ')) : '',
 waktu: F ? [['a', T('Jam mulai')], ['b', T('Jam selesai')]].map(([k, nama]) => ({ nama, teks: this.jam(F[k]), j: Math.floor(this.menit(F[k]) / 60), m: this.menit(F[k]) % 60, idj: 't-' + k + 'j', idm: 't-' + k + 'm', lj: nama + ', ' + T('Jam').toLowerCase(), lm: nama + ', ' + T('Menit').toLowerCase(), setJ: this.geser(k, 'jam'), setM: this.geser(k, 'menit') })) : [],
 durasi: F ? (F.b > F.a ? T('Lamanya {0}', this.lama(F.b - F.a)) : T('Jam selesai harus setelah jam mulai.')) : '',
 f: { judul: '', d: 0, a: 9, b: 10, pic: '', day: S.day, ...F, err: (F && F.err) || '', c: this.DIVS[F ? F.d : 0][1], head: F && F.id ? T('Ubah pekerjaan') : T('Pekerjaan baru, {0}', this.long(F && /^\d{4}-\d\d-\d\d$/.test(F.day) ? F.day : S.day)) }, set,
@@ -200,11 +233,26 @@ const { err: _, ...v } = { ...F, judul: F.judul.trim(), pic: F.pic.trim(), id: F
 if (drafting) this.setState({ draft: S.draft.map((x) => (x.id === v.id ? v : x)), form: null }); else this.put(F.id ? S.items.map((x) => (x.id === v.id ? v : x)) : [...S.items, v], { form: null, day: v.day });
 },
 cancel: () => this.setState({ form: null, sure: false }), canDel: own && !!(F && F.id), delText: S.sure ? T('Ya, hapus pekerjaan ini') : T('Hapus'),
-del: () => { if (!S.sure) { this.setState({ sure: true }); return; } if (drafting) this.setState({ draft: S.draft.filter((x) => x.id !== F.id), form: null, sure: false }); else this.put(S.items.filter((x) => x.id !== F.id), { form: null, sure: false }); },
+del: () => { if (!S.sure) { this.setState({ sure: true }); return; } if (drafting) this.setState({ draft: S.draft.filter((x) => x.id !== F.id), buka: null, form: null, sure: false }); else this.put(S.items.filter((x) => x.id !== F.id), { buka: null, form: null, sure: false }); },
 rows, blocks, lanes: row - 2, end: row, kolomMenit: (sampai - dari) * 60, lebar: 112 + (sampai - dari) * 111, adaIstirahat: istirahat >= dari && istirahat < sampai, istirahat: (istirahat - dari) * 60 + 2 + ' / ' + ((istirahat + 1 - dari) * 60 + 2),
 jamKolom: Array.from({ length: sampai - dari }, (_, i) => ({ t: this.jam(dari + i), k: i * 60 + 2 + ' / span 60' })), foot: drafting ? (istirahat < 0 ? '' : T('Jam istirahat {0} dibiarkan kosong, kecuali kamu menulis jamnya sendiri.', this.jam(istirahat))) : T('Centang kotak kalau sudah selesai, atau tekan nama pekerjaan untuk mengubahnya.') + (istirahat < 0 ? '' : ' ' + T('Pukul {0} jam istirahat.', this.jam(istirahat))) };
 }
 }
+// Formulir ini dipakai untuk menambah pekerjaan dan untuk mengubahnya di dalam detail
+const FORMULIR = `<h3 style="margin: 0; font-weight: 800; font-size: 24px; line-height: 1.25">{{f.head}}</h3>
+<div><label for="t-judul" style="display: block; font-weight: 600; margin-bottom: 6px">Pekerjaan</label><input id="t-judul" class="fld" value="{{f.judul}}" onChange="{{set.judul}}" placeholder="Contoh: Bidding Discord"></div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 18px">
+<div><label for="t-pic" style="display: block; font-weight: 600; margin-bottom: 6px">Dikerjakan oleh</label><input id="t-pic" class="fld" list="dl-pic" value="{{f.pic}}" onChange="{{set.pic}}" placeholder="Nama"></div>
+<div><label for="t-d" style="display: block; font-weight: 600; margin-bottom: 6px">Akun</label><select id="t-d" class="fld" value="{{f.d}}" onChange="{{set.d}}"><option value="0">Eira Stone</option><option value="1">Enderboy</option><option value="2">LTK</option><option value="3">Averis</option><option value="4">Anima Ao</option><option value="5">Umum</option></select></div>
+<sc-if value="{{adaTgl}}"><div><label for="t-day" style="display: block; font-weight: 600; margin-bottom: 6px">Tanggal</label><input id="t-day" class="fld" type="date" value="{{f.day}}" onChange="{{set.day}}"></div></sc-if>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 18px 36px">
+<sc-for list="{{waktu}}" as="w"><div role="group" aria-label="{{w.nama}}"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 600">{{w.nama}}</span><span style="font-weight: 900; font-size: 34px; line-height: 1.2; font-variant-numeric: tabular-nums">{{w.teks}}</span></div>
+<div class="geser"><label for="{{w.idj}}">Jam</label><input id="{{w.idj}}" type="range" min="0" max="23" step="1" aria-label="{{w.lj}}" value="{{w.j}}" onChange="{{w.setJ}}"><label for="{{w.idm}}">Menit</label><input id="{{w.idm}}" type="range" min="0" max="59" step="1" aria-label="{{w.lm}}" value="{{w.m}}" onChange="{{w.setM}}"></div></div></sc-for>
+</div>
+<div aria-live="polite"><div style="font-weight: 600">{{durasi}}</div><div>{{bentrok}}</div></div>
+<div role="alert" style="font-weight: 600; color: var(--err)">{{f.err}}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px"><button onClick="{{save}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #ffffff">Simpan</button><button onClick="{{cancel}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: transparent; color: var(--ink)">Batal</button><sc-if value="{{canDel}}"><button onClick="{{del}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--err); background: transparent; color: var(--err); margin-left: auto">{{delText}}</button></sc-if></div>`;
 const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box-sizing: border-box; background: var(--bg); color: var(--ink); font-family: 'Noto Sans', system-ui, sans-serif; font-size: 16px; line-height: 1.5">
 <sc-if value="{{kunci}}"><div class="tile" style="min-height: 100vh; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 40px 20px"><div style="width: min(100%, 480px)"><div class="step" style="width: 210px; box-sizing: border-box; background: var(--accbg); color: #ffffff; padding: 13px 38px 11px; font-weight: 800; font-size: 18px">TERKUNCI</div><div style="background: var(--accbg); padding: 14px"><div style="background: var(--card); padding: clamp(20px, 4vw, 34px)"><h1 style="margin: 0; font-weight: 900; font-size: 34px; line-height: 1.15">Masuk dulu</h1><p style="margin: 10px 0 20px; font-size: 18px">Ruang ini hanya untuk tim Zamera Studio.</p><a href="index.html" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #ffffff; display: inline-flex; align-items: center; text-decoration: none">Ke halaman masuk</a></div></div></div></div></sc-if>
 <sc-if value="{{terbuka}}">
@@ -255,27 +303,14 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 </sc-if>
 <sc-if value="{{formOn}}">
 <section class="masuk" style="margin-top: 28px; border: 5px solid {{f.c}}; background: var(--card); padding: clamp(18px, 3vw, 32px); display: flex; flex-direction: column; gap: 18px">
-<h3 style="margin: 0; font-weight: 800; font-size: 24px; line-height: 1.25">{{f.head}}</h3><div style="margin-top: -10px">{{bagian}}</div>
-<div><label for="t-judul" style="display: block; font-weight: 600; margin-bottom: 6px">Pekerjaan</label><input id="t-judul" class="fld" value="{{f.judul}}" onChange="{{set.judul}}" placeholder="Contoh: Bidding Discord"></div>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 18px">
-<div><label for="t-pic" style="display: block; font-weight: 600; margin-bottom: 6px">Dikerjakan oleh</label><input id="t-pic" class="fld" list="dl-pic" value="{{f.pic}}" onChange="{{set.pic}}" placeholder="Nama"></div>
-<div><label for="t-d" style="display: block; font-weight: 600; margin-bottom: 6px">Akun</label><select id="t-d" class="fld" value="{{f.d}}" onChange="{{set.d}}"><option value="0">Eira Stone</option><option value="1">Enderboy</option><option value="2">LTK</option><option value="3">Averis</option><option value="4">Anima Ao</option><option value="5">Umum</option></select></div>
-<sc-if value="{{adaTgl}}"><div><label for="t-day" style="display: block; font-weight: 600; margin-bottom: 6px">Tanggal</label><input id="t-day" class="fld" type="date" value="{{f.day}}" onChange="{{set.day}}"></div></sc-if>
-</div>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 18px 36px">
-<sc-for list="{{waktu}}" as="w"><div role="group" aria-label="{{w.nama}}"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 600">{{w.nama}}</span><span style="font-weight: 900; font-size: 34px; line-height: 1.2; font-variant-numeric: tabular-nums">{{w.teks}}</span></div>
-<div class="geser"><label for="{{w.idj}}">Jam</label><input id="{{w.idj}}" type="range" min="0" max="23" step="1" aria-label="{{w.lj}}" value="{{w.j}}" onChange="{{w.setJ}}"><label for="{{w.idm}}">Menit</label><input id="{{w.idm}}" type="range" min="0" max="59" step="1" aria-label="{{w.lm}}" value="{{w.m}}" onChange="{{w.setM}}"></div></div></sc-for>
-</div>
-<div aria-live="polite"><div style="font-weight: 600">{{durasi}}</div><div>{{bentrok}}</div></div>
-<div role="alert" style="font-weight: 600; color: var(--err)">{{f.err}}</div>
-<div style="display: flex; flex-wrap: wrap; gap: 12px"><button onClick="{{save}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #ffffff">Simpan</button><button onClick="{{cancel}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: transparent; color: var(--ink)">Batal</button><sc-if value="{{canDel}}"><button onClick="{{del}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--err); background: transparent; color: var(--err); margin-left: auto">{{delText}}</button></sc-if></div>
+${FORMULIR}
 </section>
 </sc-if>
 <div style="margin-top: 28px; overflow-x: auto; overflow-y: hidden" tabindex="0" role="region" aria-label="Jadwal harian">
 <div style="min-width: {{lebar}}px; display: grid; grid-template-columns: 112px repeat({{kolomMenit}}, minmax(0, 1fr)); grid-template-rows: auto repeat({{lanes}}, minmax(100px, auto))"><sc-for list="{{jamKolom}}" as="h"><div style="grid-column: {{h.k}}; grid-row: 1; font-weight: 800; font-size: 20px; padding: 0 0 10px 2px">{{h.t}}</div><div aria-hidden="true" style="grid-column: {{h.k}}; grid-row: 2 / {{end}}; border-left: 2px solid var(--line)"></div></sc-for><sc-if value="{{adaIstirahat}}"><div aria-hidden="true" style="grid-column: {{istirahat}}; grid-row: 2 / {{end}}; background: repeating-linear-gradient(135deg, var(--hatch) 0 8px, var(--bg) 8px 16px)"></div></sc-if>
 <sc-for list="{{rows}}" as="r"><div style="grid-column: 1; grid-row: {{r.row}}; align-self: center; font-size: 18px; font-weight: 600">{{r.name}}</div></sc-for>
 <sc-for list="{{blocks}}" as="b">
-<div class="kotak" style="grid-column: {{b.col}}; grid-row: {{b.row}}; color: {{b.fg}}"><span class="tab" style="background: {{b.bg}}">{{b.jam}}</span>
+<div class="kotak" data-id="{{b.id}}" style="grid-column: {{b.col}}; grid-row: {{b.row}}; color: {{b.fg}}; opacity: {{b.sembunyi}}"><span class="tab" style="background: {{b.bg}}">{{b.jam}}</span>
 <div class="isi" style="background: {{b.bg}}; border-bottom: 6px solid {{b.edge}}"><button class="nama" title="{{b.tip}}" onClick="{{b.edit}}"><span style="text-decoration: {{b.deco}}">{{b.judul}}</span></button>
 <div class="kaki"><span>{{b.akun}}</span><sc-if value="{{b.tickOn}}"><button aria-pressed="{{b.done}}" aria-label="{{b.label}}" onClick="{{b.tick}}" style="flex: none; width: 32px; height: 44px; border: 0; background: none; padding: 10px 8px 10px 0"><span style="display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; box-sizing: border-box; border: 3px solid {{b.fg}}; background: {{b.box}}"><svg aria-hidden="true" viewBox="0 0 8 8" width="16" height="16" style="opacity: {{b.mark}}"><path fill="{{b.ink}}" d="M6 1h2v2H7v1H6v1H5v1H4v1H3V6H2V5H1V4H0V3h2v1h1v1h1V4h1V3h1z"></path></svg></span></button></sc-if></div></div></div>
 </sc-for>
@@ -283,6 +318,19 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 </div>
 <div style="margin-top: 16px">{{foot}}</div>
 </main>
+<sc-if value="{{adaBuka}}">
+<div class="tirai" aria-hidden="true"></div>
+<div class="layar" onClick="{{luar}}"><div class="lembar" role="dialog" aria-modal="true" aria-label="{{z.judul}}" style="color: {{z.fg}}">
+<div class="atas"><span class="tab" style="background: {{z.c}}">{{z.jam}}</span><button class="tutup" aria-label="Tutup" onClick="{{tutup}}"><svg aria-hidden="true" viewBox="0 0 9 9" width="18" height="18"><path fill="currentColor" d="M0 0h2v1h1v1h1v1h1V2h1V1h1V0h2v2H8v1H7v1H6v1h1v1h1v1h1v2H7V8H6V7H5V6H4v1H3v1H2v1H0V7h1V6h1V5h1V4H2V3H1V2H0z"></path></svg></button></div>
+<div class="badan" style="background: {{z.c}}">
+<h2>{{z.judul}}</h2>
+<dl><sc-for list="{{z.rinci}}" as="r"><dt>{{r.k}}</dt><dd>{{r.v}}</dd></sc-for></dl>
+<div style="margin-top: 24px; display: flex; flex-wrap: wrap; gap: 12px"><sc-if value="{{z.bisaCentang}}"><button aria-pressed="{{z.on}}" onClick="{{z.centang}}" style="font-weight: 800; font-size: 17px; min-height: 52px; padding: 0 22px; border: 4px solid {{z.fg}}; background: #ffffff; color: #111014">{{z.tombol}}</button></sc-if><sc-if value="{{bisaUbah}}"><button onClick="{{bukaUbah}}" style="font-weight: 800; font-size: 17px; min-height: 52px; padding: 0 22px; border: 4px solid {{z.fg}}; background: transparent; color: {{z.fg}}">Ubah</button></sc-if></div>
+<sc-if value="{{ubahOn}}"><section class="ubah">
+${FORMULIR}
+</section></sc-if>
+</div></div></div>
+</sc-if>
 </sc-if>
 </div>`;
 Situs.mulai(Halaman, TEMPLATE);
