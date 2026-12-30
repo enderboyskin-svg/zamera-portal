@@ -2,6 +2,7 @@
 // lalu padanannya diambil dari kamus di bawah. {0}, {1} adalah isian. Dua pilihan [satu, banyak] mengikuti angka di {0}.
 'use strict';
 const EN = {
+  "Bagian: {0}": "Section: {0}",
   "Aku Bowie. Tekan Tambah timeline untuk mengisi jadwal.": "I'm Bowie. Press Add timeline to fill in the schedule.",
   "Tambah timeline": "Add timeline",
   "Tempel daftar": "Paste a list",

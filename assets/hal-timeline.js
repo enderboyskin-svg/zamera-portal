@@ -155,20 +155,21 @@ page() {
 const S = this.state, own = this.boleh('timeline'), F = S.form, drafting = S.mode === 'draft';
 const w = this.week(S.day), src = drafting ? S.draft : S.items.filter((x) => x.day === S.day);
 const cnt = (day) => { const l = S.items.filter((x) => x.day === day); return l.length ? T('{0}/{1} selesai', l.filter((x) => x.done).length, l.length) : T('Kosong'); };
-const LEBAR = 51, tepi = (x) => Math.max(this.menit(x.b), this.menit(x.a) + LEBAR); // pekerjaan pendek tetap selebar 51 menit supaya terbaca
+const LEBAR = 58, tepi = (x) => Math.max(this.menit(x.b), this.menit(x.a) + LEBAR); // pekerjaan pendek tetap selebar 58 menit supaya terbaca
 const dari = Math.min(9, ...src.map((x) => Math.floor(x.a))), sampai = Math.max(17, ...src.map((x) => Math.ceil(tepi(x) / 60)));
 const rows = [], blocks = []; let row = 2;
 const team = [...new Set([...this.ORANG, ...src.map((x) => x.pic || 'Tanpa PIC')])];
 team.forEach((name) => {
-const ends = [];
-src.filter((x) => (x.pic || 'Tanpa PIC') === name).sort((x, y) => x.a - y.a || x.id - y.id).forEach((x) => {
-let k = ends.findIndex((e) => e <= this.menit(x.a)); if (k < 0) { k = ends.length; ends.push(0); } ends[k] = tepi(x);
-const [akun, c, fg] = this.DIVS[x.d], one = x.b - x.a < 1.5, done = x.done && !drafting;
-blocks.push({ ...x, akun: Bahasa.label(akun), bag: Bahasa.label(x.bag), jam: T('{0} sampai {1}', this.jam(x.a), this.jam(x.b)), col: this.menit(x.a) - dari * 60 + 2 + ' / ' + (tepi(x) - dari * 60 + 2), row: row + k, bg: done ? 'color-mix(in srgb, ' + c + ' 38%, var(--bg))' : c, fg: done ? 'var(--ink)' : fg, edge: done ? c : '#6B6878', dir: one ? 'column-reverse' : 'row', pad: drafting ? '10px 12px' : one ? '10px 10px 0' : '10px 10px 10px 0',
+// Kalau jamnya sama, yang terbaru di baris atas dan yang lama turun ke bawahnya
+const baris = [];
+src.filter((x) => (x.pic || 'Tanpa PIC') === name).sort((x, y) => y.id - x.id).forEach((x) => { baris.push({ x, k: Math.max(-1, ...baris.filter((q) => this.menit(x.a) < tepi(q.x) && this.menit(q.x.a) < tepi(x)).map((q) => q.k)) + 1 }); });
+baris.sort((p, q) => p.x.a - q.x.a || p.k - q.k).forEach(({ x, k }) => {
+const [akun, c, fg] = this.DIVS[x.d], done = x.done && !drafting;
+blocks.push({ ...x, akun: Bahasa.label(akun), judul: x.judul.trim(), tip: [x.judul.trim(), T('{0} sampai {1}', this.jam(x.a), this.jam(x.b)), Bahasa.label(x.bag)].filter(Boolean).join(', '), jam: this.jam(x.a) + '-' + this.jam(x.b), col: this.menit(x.a) - dari * 60 + 2 + ' / ' + (tepi(x) - dari * 60 + 2), row: row + k, bg: done ? 'color-mix(in srgb, ' + c + ' 38%, var(--bg))' : c, fg: done ? 'var(--ink)' : fg, edge: done ? c : '#6B6878',
 done, deco: done ? 'line-through' : 'none', box: done ? 'var(--ink)' : 'transparent', ink: done ? 'var(--bg)' : fg, mark: done ? 1 : 0, tickOn: !drafting, label: T(done ? 'Batalkan selesai: {0}' : 'Tandai selesai: {0}', x.judul),
 tick: () => this.put(S.items.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)), {}), edit: () => this.setState({ form: { ...x }, sure: false }) });
 });
-const n = Math.max(1, ends.length); rows.push({ name: Bahasa.label(name), row: row + ' / ' + (row + n) }); row += n;
+const n = Math.max(1, ...baris.map((q) => q.k + 1)); rows.push({ name: Bahasa.label(name), row: row + ' / ' + (row + n) }); row += n;
 });
 const chip = (on) => ({ on, line: on ? 'var(--acc)' : 'var(--line)', bg: on ? 'var(--accbg)' : 'transparent', fg: on ? '#ffffff' : 'var(--ink)' });
 const go = (day) => this.setState({ day, form: null, ...(drafting ? {} : { mode: S.mode, picks: S.mode === 'buat' ? [day] : S.picks }) });
@@ -184,7 +185,7 @@ picks: w.map((x) => ({ ...chip(S.picks.includes(x)), name: this.HARI[this.date(x
 swaps: [[T('Tambahkan'), false], [T('Ganti jadwal lama'), true]].map(([name, v]) => ({ ...chip(S.swap === v), name, pick: () => this.setState({ swap: v, warn: '' }) })), hasOld: S.items.some((x) => S.picks.includes(x.day)), arrange: () => this.arrange(), fromKpi: () => { const l = this.kpi(); this.setState(l.length ? { text: (S.text.trim() ? S.text.trim() + '\n' : '') + l.join('\n'), warn: '' } : { warn: T('Tidak ada KPI yang belum selesai di bulan ini.') }); },
 one: () => this.setState({ mode: 'lihat', form: { judul: '', d: 0, a: 9, b: 10, pic: '', day: S.day } }), close: () => this.setState({ mode: 'lihat', draft: [], warn: '', form: null }), redo: () => this.setState({ mode: 'buat', warn: '' }),
 insert: () => { let id = Date.now(); this.put([...S.items.filter((x) => !S.swap || !S.picks.includes(x.day)), ...S.picks.flatMap((x) => S.draft.map((y) => ({ ...y, id: id++, day: x })))], { mode: 'lihat', draft: [], text: '', day: S.picks.includes(S.day) ? S.day : S.picks[0] }); },
-formOn: !!F, adaTgl: !!F && !drafting, bentrok: bentrok.length ? T('{0} sudah punya jadwal di jam ini: {1}.', bentrok[0].pic, bentrok.map((x) => x.judul + ' (' + T('{0} sampai {1}', this.jam(x.a), this.jam(x.b)) + ')').join(', ')) : '',
+formOn: !!F, adaTgl: !!F && !drafting, bagian: F && F.bag ? T('Bagian: {0}', Bahasa.label(F.bag)) : '', bentrok: bentrok.length ? T('{0} sudah punya jadwal di jam ini: {1}.', bentrok[0].pic, bentrok.map((x) => x.judul + ' (' + T('{0} sampai {1}', this.jam(x.a), this.jam(x.b)) + ')').join(', ')) : '',
 waktu: F ? [['a', T('Jam mulai')], ['b', T('Jam selesai')]].map(([k, nama]) => ({ nama, teks: this.jam(F[k]), j: Math.floor(this.menit(F[k]) / 60), m: this.menit(F[k]) % 60, idj: 't-' + k + 'j', idm: 't-' + k + 'm', lj: nama + ', ' + T('Jam').toLowerCase(), lm: nama + ', ' + T('Menit').toLowerCase(), setJ: this.geser(k, 'jam'), setM: this.geser(k, 'menit') })) : [],
 durasi: F ? (F.b > F.a ? T('Lamanya {0}', this.lama(F.b - F.a)) : T('Jam selesai harus setelah jam mulai.')) : '',
 f: { judul: '', d: 0, a: 9, b: 10, pic: '', day: S.day, ...F, err: (F && F.err) || '', c: this.DIVS[F ? F.d : 0][1], head: F && F.id ? T('Ubah pekerjaan') : T('Pekerjaan baru, {0}', this.long(F && /^\d{4}-\d\d-\d\d$/.test(F.day) ? F.day : S.day)) }, set,
@@ -251,7 +252,7 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 </sc-if>
 <sc-if value="{{formOn}}">
 <section class="masuk" style="margin-top: 28px; border: 5px solid {{f.c}}; background: var(--card); padding: clamp(18px, 3vw, 32px); display: flex; flex-direction: column; gap: 18px">
-<h3 style="margin: 0; font-weight: 800; font-size: 24px; line-height: 1.25">{{f.head}}</h3>
+<h3 style="margin: 0; font-weight: 800; font-size: 24px; line-height: 1.25">{{f.head}}</h3><div style="margin-top: -10px">{{bagian}}</div>
 <div><label for="t-judul" style="display: block; font-weight: 600; margin-bottom: 6px">Pekerjaan</label><input id="t-judul" class="fld" value="{{f.judul}}" onChange="{{set.judul}}" placeholder="Contoh: Bidding Discord"></div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 18px">
 <div><label for="t-pic" style="display: block; font-weight: 600; margin-bottom: 6px">Dikerjakan oleh</label><input id="t-pic" class="fld" list="dl-pic" value="{{f.pic}}" onChange="{{set.pic}}" placeholder="Nama"></div>
@@ -271,10 +272,9 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 <div style="min-width: {{lebar}}px; display: grid; grid-template-columns: 112px repeat({{kolomMenit}}, minmax(0, 1fr)); grid-template-rows: auto repeat({{lanes}}, minmax(100px, auto))"><sc-for list="{{jamKolom}}" as="h"><div style="grid-column: {{h.k}}; grid-row: 1; font-weight: 800; font-size: 20px; padding: 0 0 10px 2px">{{h.t}}</div><div aria-hidden="true" style="grid-column: {{h.k}}; grid-row: 2 / {{end}}; border-left: 2px solid var(--line)"></div></sc-for><div aria-hidden="true" style="grid-column: {{istirahat}}; grid-row: 2 / {{end}}; background: repeating-linear-gradient(135deg, var(--hatch) 0 8px, var(--bg) 8px 16px)"></div>
 <sc-for list="{{rows}}" as="r"><div style="grid-column: 1; grid-row: {{r.row}}; align-self: center; font-size: 18px; font-weight: 600">{{r.name}}</div></sc-for>
 <sc-for list="{{blocks}}" as="b">
-<div style="grid-column: {{b.col}}; grid-row: {{b.row}}; margin: 8px 4px 8px 2px; background: {{b.bg}}; color: {{b.fg}}; border-bottom: 6px solid {{b.edge}}; display: flex; flex-direction: {{b.dir}}; min-width: 0">
-<sc-if value="{{b.tickOn}}"><button aria-pressed="{{b.done}}" aria-label="{{b.label}}" onClick="{{b.tick}}" style="flex: none; width: 44px; height: 44px; border: 0; background: none; padding: 10px"><span style="display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; box-sizing: border-box; border: 3px solid {{b.fg}}; background: {{b.box}}"><svg aria-hidden="true" viewBox="0 0 8 8" width="16" height="16" style="opacity: {{b.mark}}"><path fill="{{b.ink}}" d="M6 1h2v2H7v1H6v1H5v1H4v1H3V6H2V5H1V4H0V3h2v1h1v1h1V4h1V3h1z"></path></svg></span></button></sc-if>
-<button onClick="{{b.edit}}" style="flex: 1; min-width: 0; border: 0; background: none; text-align: left; padding: {{b.pad}}; line-height: 1.3; overflow-wrap: break-word; display: flex; flex-direction: column; justify-content: flex-start"><span style="font-weight: 700; text-decoration: {{b.deco}}">{{b.judul}}</span><span style="font-size: 14px; font-weight: 600">{{b.jam}}</span><span>{{b.akun}}</span><span style="font-size: 14px">{{b.bag}}</span></button>
-</div>
+<div class="kotak" style="grid-column: {{b.col}}; grid-row: {{b.row}}; color: {{b.fg}}"><span class="tab" style="background: {{b.bg}}">{{b.jam}}</span>
+<div class="isi" style="background: {{b.bg}}; border-bottom: 6px solid {{b.edge}}"><button class="nama" title="{{b.tip}}" onClick="{{b.edit}}"><span style="text-decoration: {{b.deco}}">{{b.judul}}</span></button>
+<div class="kaki"><span>{{b.akun}}</span><sc-if value="{{b.tickOn}}"><button aria-pressed="{{b.done}}" aria-label="{{b.label}}" onClick="{{b.tick}}" style="flex: none; width: 32px; height: 44px; border: 0; background: none; padding: 10px 8px 10px 0"><span style="display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; box-sizing: border-box; border: 3px solid {{b.fg}}; background: {{b.box}}"><svg aria-hidden="true" viewBox="0 0 8 8" width="16" height="16" style="opacity: {{b.mark}}"><path fill="{{b.ink}}" d="M6 1h2v2H7v1H6v1H5v1H4v1H3V6H2V5H1V4H0V3h2v1h1v1h1V4h1V3h1z"></path></svg></span></button></sc-if></div></div></div>
 </sc-for>
 </div>
 </div>
