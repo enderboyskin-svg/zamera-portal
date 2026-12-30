@@ -2,6 +2,13 @@
 // lalu padanannya diambil dari kamus di bawah. {0}, {1} adalah isian. Dua pilihan [satu, banyak] mengikuti angka di {0}.
 'use strict';
 const EN = {
+  "Semua": "All",
+  "Belum dipilih": "Not set",
+  "Belum dipilih, {0}": "Not set, {0}",
+  "KPI {0}, {1}": "{0} KPIs, {1}",
+  "Bagian": "Section",
+  "Marketing atau produksi": "Marketing or production",
+  "Belum ada KPI {0} di bulan ini. Buka satu KPI lalu pilih bagiannya, atau tekan Tambah KPI.": "No {0} KPIs this month yet. Open a KPI and choose its section, or press Add KPI.",
   "Akun, akses, tampilan": "Accounts, access, appearance",
   "{0} dari 15 akun terpakai.": "{0} of 15 accounts used.",
   "Satu akun untuk tiap orang, supaya riwayat dan progresnya tercatat sendiri-sendiri. Nama akun harus sama dengan nama di timeline dan PIC di KPI.": "One account per person, so everyone gets their own history and progress. The account name has to match the name on the timeline and the PIC on the KPIs.",

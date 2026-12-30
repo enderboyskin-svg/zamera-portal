@@ -60,7 +60,7 @@ SEED = [];
 DIVS = [['Zamera Studio', '#5F3CC4', '#35197F', '#fff'], ['Enderboy', 'var(--coal1)', 'var(--coal2)', '#fff'], ['Eira Stone', '#78A6EA', '#2C5797', '#111014'], ['Averis', '#BDA5F5', '#8664D6', '#111014'], ['LTK Zamera', '#F5A66B', '#CC6C2B', '#111014'], ['Anima Ao', '#B59A84', '#5A4536', '#111014']];
 CATS = { Penjualan: ['#8E2F45', '#fff'], Akun: ['var(--accbg)', '#fff'], Tampilan: ['#C9B3A0', '#111014'], Service: ['#7FA6E0', '#111014'], Konten: ['#F2A66E', '#111014'], Klien: ['var(--coal)', '#fff'], Riset: ['#B9A3F0', '#111014'] };
 get BLN() { return Situs.BLN; }
-state = { m: Math.max(0, Situs.selisih()), div: null, open: null, mode: 'bulan', who: 'Semua', form: null, salin: null, sure: false, saved: '', items: this.load() };
+state = { m: Math.max(0, Situs.selisih()), div: null, open: null, mode: 'bulan', who: 'Semua', bag: '', form: null, salin: null, sure: false, saved: '', items: this.load() };
 onStore() { this.setState({ items: this.load() }); }
 load() {
 try { const v = JSON.parse(Gudang.getItem(this.KEY)); if (Array.isArray(v)) return v; } catch (e) {}
@@ -81,6 +81,9 @@ info(l) { return l.length ? T('{0} dari {1} KPI selesai', l.filter((x) => x.pers
 pendek(l) { return l.length ? T('{0} dari {1} selesai', l.filter((x) => x.persen >= 100).length, l.length) : T('Belum ada KPI'); }
 avg(l) { return l.length ? Math.round(l.reduce((a, x) => a + x.persen, 0) / l.length) + '%' : ''; }
 week(x) { const [y, b] = this.ym(this.state.m); const off = (new Date(y, b, 1).getDay() + 6) % 7; return Math.floor((+x.tgl.slice(8) - 1 + off) / 7); }
+// Tiap KPI bisa masuk bagian Marketing atau Produksi. '-' berarti belum dipilih
+BAGIAN = ['Marketing', 'Produksi'];
+tombolBagian(kini, pilih, garis, isi, teks) { return this.BAGIAN.map((k) => { const on = kini === k; return { nama: Bahasa.label(k), on: on ? 'true' : 'false', bg: on ? isi : 'transparent', fg: on ? teks : garis, pilih: () => pilih(on ? '' : k) }; }); }
 // Isi formulir memakai bahasa yang sedang dipilih
 isiForm(x) { return { ...x, judul: Bahasa.judul(x.judul), desk: Bahasa.desk(x.desk), kat: Bahasa.label(x.kat || '') }; }
 // Salinan mulai dari nol. Hasil hitungan otomatis milik KPI lama tidak ikut
@@ -92,22 +95,22 @@ const C = this.state.salin, isi = C ? this.of(C.d, C.m).length : 0, ubah = (k) =
 return { salinOn: !!C && !this.state.form, bukaSalin: () => go({ salin: { d, m: m + 1, err: '' }, open: null }), tutupSalin: () => go({}),
 s: { d, m, err: '', ...C, judul: T('Duplikat folder {0}, {1}', this.DIVS[d][0], this.name(m)), tombol: T('Buat {0} salinan', all.length), info: !C || (C.d === d && C.m === m) ? '' : isi ? T('Folder tujuan sudah berisi {0} KPI. Salinannya ditambahkan di situ.', isi) : T('Folder tujuan masih kosong.'), setD: ubah('d'), setM: ubah('m') },
 divisi: this.DIVS.map((v, i) => ({ v: i, t: v[0] })), bulan: Array.from({ length: m + 13 }, (_, i) => ({ v: i, t: this.name(i) })),
-simpanSalin: () => { if (C.d === d && C.m === m) { this.setState({ salin: { ...C, err: T('Pilih folder atau bulan yang berbeda.') } }); return; } this.put([...this.state.items, ...this.salin(all, C.d, C.m)], { salin: null, div: C.d, m: C.m, who: 'Semua', open: null, saved: T('{0} KPI disalin ke sini', all.length) }); } };
+simpanSalin: () => { if (C.d === d && C.m === m) { this.setState({ salin: { ...C, err: T('Pilih folder atau bulan yang berbeda.') } }); return; } this.put([...this.state.items, ...this.salin(all, C.d, C.m)], { salin: null, div: C.d, m: C.m, who: 'Semua', bag: '', open: null, saved: T('{0} KPI disalin ke sini', all.length) }); } };
 }
 page() {
 const S = this.state, m = S.m, F = S.form, go = (o) => this.setState({ saved: '', salin: null, ...o });
 const folders = this.DIVS.map(([name, c, dark, t], d) => {
 const l = this.of(d, m), todo = l.filter((x) => x.persen < 100).sort((a, b) => a.persen - b.persen), p = [...todo, ...l.filter((x) => x.persen >= 100)];
 const tx = (x) => (x ? x.persen + '% ' + Bahasa.judul(x.judul) : '');
-return { name, c, dark, t, avg: this.avg(l), info: this.info(l), has: l.length ? 1 : 0, short: this.pendek(l), p1: tx(p[1]), p2: tx(p[0]), open: () => go({ div: d, open: null, who: 'Semua', form: null }) };
+return { name, c, dark, t, avg: this.avg(l), info: this.info(l), has: l.length ? 1 : 0, short: this.pendek(l), p1: tx(p[1]), p2: tx(p[0]), open: () => go({ div: d, open: null, who: 'Semua', bag: '', form: null }) };
 });
 const left = folders.filter((f) => !f.has).length;
-const d = S.div === null ? 0 : S.div, all = this.of(d, m), names = [...new Set(all.map((x) => x.pic).filter(Boolean))].sort();
-const who = names.includes(S.who) ? S.who : 'Semua', list = all.filter((x) => who === 'Semua' || x.pic === who);
+const d = S.div === null ? 0 : S.div, all = this.of(d, m), kel = (k) => all.filter((x) => (k === '-' ? !this.BAGIAN.includes(x.bagian) : !k || x.bagian === k)), bag = S.bag === '-' && !kel('-').length ? '' : S.bag, isiBag = kel(bag), names = [...new Set(isiBag.map((x) => x.pic).filter(Boolean))].sort();
+const who = names.includes(S.who) ? S.who : 'Semua', list = isiBag.filter((x) => who === 'Semua' || x.pic === who);
 const rows = (l) => l.map((x, i) => { const [c, t] = this.color(x.kat), on = S.open === x.id; return { ...x, judul: Bahasa.judul(x.judul), c, t, on, cls: (on ? 'on' : '') + (i ? '' : ' first'), delay: Math.min(i, 12) * 35 + 'ms', desk: Bahasa.desk(x.desk) || T('Belum ada deskripsi.'), target: x.target || T('Belum diisi'), pic: x.pic || T('Belum diisi'), kat: Bahasa.label(x.kat) || T('Belum diisi'),
 tgl: +x.tgl.slice(8) + ' ' + this.name(m), meta: (x.pic ? x.pic + ', ' : '') + +x.tgl.slice(8) + ' ' + this.BLN[this.ym(m)[1]].slice(0, 3),
-toggle: () => go({ open: on ? null : x.id }), slide: (e) => this.put(S.items.map((y) => (y.id === x.id ? { ...y, persen: +e.target.value } : y)), {}), edit: () => go({ form: this.isiForm(x), sure: false }), gandakan: () => go({ form: { ...this.bersih(x), id: undefined }, sure: false }) }; });
-let groups = list.length ? [{ name: T('Semua KPI {0}', this.name(m)), rows: rows(list) }] : [];
+bagian: this.tombolBagian(x.bagian, (k) => this.put(S.items.map((y) => (y.id === x.id ? { ...y, bagian: k } : y)), { saved: '' }), t, t, t === '#fff' ? '#111014' : '#ffffff'), toggle: () => go({ open: on ? null : x.id }), slide: (e) => this.put(S.items.map((y) => (y.id === x.id ? { ...y, persen: +e.target.value } : y)), {}), edit: () => go({ form: this.isiForm(x), sure: false }), gandakan: () => go({ form: { ...this.bersih(x), id: undefined }, sure: false }) }; });
+let groups = list.length ? [{ name: bag && bag !== '-' ? T('KPI {0}, {1}', Bahasa.label(bag), this.name(m)) : bag ? T('Belum dipilih, {0}', this.name(m)) : T('Semua KPI {0}', this.name(m)), rows: rows(list) }] : [];
 if (S.mode === 'minggu') {
 const off = (new Date(...this.ym(m), 1).getDay() + 6) % 7, end = this.last(m);
 groups = [0, 1, 2, 3, 4, 5].map((w) => { const l = list.filter((x) => this.week(x) === w), a = Math.max(1, w * 7 - off + 1), b = Math.min(end, w * 7 - off + 7); return { name: T('Minggu {0}, {1} sampai {2} {3} ({4})', w + 1, a, b, this.BLN[this.ym(m)[1]], this.info(l)), rows: rows(l) }; }).filter((g) => g.rows.length);
@@ -115,10 +118,11 @@ groups = [0, 1, 2, 3, 4, 5].map((w) => { const l = list.filter((x) => this.week(
 const tab = (name, on, pick) => ({ name, on, pick, line: on ? 'var(--acc)' : 'transparent', fg: on ? 'var(--acc)' : 'var(--ink)' });
 const set = {}; ['judul', 'desk', 'target', 'tgl', 'kat', 'pic', 'persen'].forEach((k) => { set[k] = (e) => this.setState({ form: { ...this.state.form, [k]: k === 'persen' ? +e.target.value : e.target.value, err: '' } }); });
 const [fc, ft] = this.color(F && F.kat);
+const pilahan = [['', T('Semua')], ['Marketing', Bahasa.label('Marketing')], ['Produksi', Bahasa.label('Produksi')], ...(kel('-').length ? [['-', T('Belum dipilih')]] : [])].map(([k, nama]) => { const l = kel(k), on = bag === k; return { nama, ket: l.length ? this.pendek(l) + ', ' + this.avg(l) : T('Belum ada KPI'), on: on ? 'true' : 'false', bg: on ? 'var(--accbg)' : 'var(--card)', fg: on ? '#ffffff' : 'var(--ink)', line: on ? 'var(--acc)' : 'var(--line)', pilih: () => go({ bag: k, who: 'Semua', open: null }) }; });
 const move = (n) => go({ m: n, open: null, form: null });
 const z = this.of(0, m), za = z.length ? z.reduce((a, x) => a + x.persen, 0) / z.length : 0, low = z.filter((x) => x.persen < 100).sort((a, b) => a.persen - b.persen).slice(0, 3);
 const hub = { ...folders[0], blocks: Array.from({ length: 10 }, (_, i) => ({ o: i < Math.floor(za / 10) ? 1 : 0.25 })), todo: low.length ? T('Paling perlu dikejar: {0}', low.map((x) => Bahasa.judul(x.judul) + ' (' + x.persen + '%)').join(', ')) : z.length ? T('Semua target studio tercapai') : T('Tekan untuk mengisi target studio bulan ini') };
-return { hub, folders: folders.slice(1), home: S.div === null, inside: S.div !== null, listOn: !F && !S.salin, formOn: !!F, adaIsi: !!all.length && !F && !S.salin, empty: !all.length, ...this.salinan(d, m, all, go), groups,
+return { hub, folders: folders.slice(1), home: S.div === null, inside: S.div !== null, listOn: !F && !S.salin, formOn: !!F, adaIsi: !!all.length && !F && !S.salin, pilahan, kosongPilah: !!all.length && !list.length && !F, pesanPilah: bag === '-' ? '' : T('Belum ada KPI {0} di bulan ini. Buka satu KPI lalu pilih bagiannya, atau tekan Tambah KPI.', Bahasa.label(bag)), bagForm: this.tombolBagian(F && F.bagian, (k) => this.setState({ form: { ...this.state.form, bagian: k } }), 'var(--ink)', 'var(--accbg)', '#ffffff'), empty: !all.length, ...this.salinan(d, m, all, go), groups,
 note: left ? T('{0} divisi belum punya KPI bulan ini', left) : T('Semua divisi sudah punya KPI bulan ini'),
 monthName: this.name(m), prevName: this.name(m - 1), noPrev: m === 0, prevDim: m === 0 ? 0.3 : 1, prev: () => m > 0 && move(m - 1), nextMonth: () => move(m + 1),
 div: { name: this.DIVS[d][0], info: this.info(all) + (all.length ? T(', rata-rata {0}', this.avg(all)) : '') }, saved: S.saved ? '. ' + S.saved : '',
@@ -127,17 +131,17 @@ modes: [tab(T('Bulanan'), S.mode === 'bulan', () => go({ mode: 'bulan' })), tab(
 who: names.length > 1 ? ['Semua', ...names].map((n) => tab(n === 'Semua' ? T('Semua PIC') : n, n === who, () => go({ who: n }))) : [],
 cats: [...new Set([...Object.keys(this.CATS), ...S.items.map((x) => x.kat).filter(Boolean)])].map((x) => Bahasa.label(x)), pics: [...new Set(S.items.map((x) => x.pic).filter(Boolean))].sort(),
 f: { judul: '', desk: '', target: '', tgl: '', kat: '', pic: '', persen: 0, ...F, err: (F && F.err) || '', c: fc, t: ft, old: !!(F && F.id), tab: (F && F.judul) || T('Judul KPI'), head: T(F && F.id ? 'Ubah KPI {0}' : 'KPI baru untuk {0}', this.DIVS[d][0]), delText: S.sure ? T('Ya, hapus KPI ini') : T('Hapus KPI') }, set,
-add: () => go({ form: { judul: '', desk: '', target: '', persen: 0, kat: '', pic: '', tgl: this.pre(m) + '-' + this.last(m) }, sure: false }),
+add: () => go({ form: { judul: '', desk: '', target: '', persen: 0, kat: '', pic: '', bagian: this.BAGIAN.includes(bag) ? bag : '', tgl: this.pre(m) + '-' + this.last(m) }, sure: false }),
 cancel: () => go({ form: null, sure: false }),
 copy: () => this.put([...S.items, ...this.salin(this.of(d, m - 1), d, m)], { saved: T('KPI {0} disalin', this.name(m - 1)) }),
 save: () => {
 const err = !F.judul.trim() ? T('Judul KPI belum diisi.') : !F.pic.trim() ? T('PIC belum diisi.') : !/^\d{4}-\d\d-\d\d$/.test(F.tgl) ? T('Tenggat belum diisi.') : F.tgl < '2026-12-01' ? T('Tenggat paling awal 1 Desember 2026.') : '';
 if (err) { this.setState({ form: { ...F, err } }); return; }
-const id = F.id || Date.now(), lama = S.items.find((x) => x.id === F.id), v = { id, d, judul: Bahasa.judulAsli(F.judul), desk: Bahasa.deskAsli(F.desk), target: F.target.trim(), persen: F.persen, kat: Bahasa.asli(F.kat.trim()), pic: F.pic.trim(), tgl: F.tgl };
+const id = F.id || Date.now(), lama = S.items.find((x) => x.id === F.id), v = { id, d, judul: Bahasa.judulAsli(F.judul), desk: Bahasa.deskAsli(F.desk), target: F.target.trim(), persen: F.persen, kat: Bahasa.asli(F.kat.trim()), pic: F.pic.trim(), bagian: F.bagian || '', tgl: F.tgl };
 // Angka awal omzet disimpan supaya order tidak terhitung dua kali
 if (lama && lama.base !== undefined && lama.desk === v.desk && lama.judul === v.judul) v.base = lama.base;
 const [y, b] = F.tgl.split('-').map(Number);
-this.put(F.id ? S.items.map((x) => (x.id === id ? v : x)) : [...S.items, v], { form: null, open: id, who: 'Semua', m: (y - 2026) * 12 + b - 12, saved: T('KPI disimpan') });
+this.put(F.id ? S.items.map((x) => (x.id === id ? v : x)) : [...S.items, v], { form: null, open: id, who: 'Semua', bag: bag && bag !== v.bagian ? '' : bag, m: (y - 2026) * 12 + b - 12, saved: T('KPI disimpan') });
 },
 del: () => (S.sure ? this.put(S.items.filter((x) => x.id !== F.id), { form: null, sure: false, saved: T('KPI dihapus') }) : this.setState({ sure: true })) };
 }
@@ -209,6 +213,7 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 </section>
 </sc-if>
 <sc-if value="{{listOn}}">
+<sc-if value="{{adaIsi}}"><div class="pilah" role="group" aria-label="Marketing atau produksi"><sc-for list="{{pilahan}}" as="p"><button aria-pressed="{{p.on}}" onClick="{{p.pilih}}" style="border: 4px solid {{p.line}}; background: {{p.bg}}; color: {{p.fg}}"><span style="font-weight: 900; font-size: 20px; line-height: 1.25">{{p.nama}}</span><span style="font-size: 15px">{{p.ket}}</span></button></sc-for></div></sc-if>
 <div style="margin-top: 22px; display: flex; flex-wrap: wrap; gap: 12px 28px">
 <div role="group" aria-label="Tampilan" style="display: flex"><sc-for list="{{modes}}" as="m"><button aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="border: 0; border-bottom: 4px solid {{m.line}}; background: none; min-height: 44px; padding: 0 14px; font-weight: 800; font-size: 17px; color: {{m.fg}}">{{m.name}}</button></sc-for></div>
 <div role="group" aria-label="Saring menurut PIC" style="display: flex; flex-wrap: wrap"><sc-for list="{{who}}" as="m"><button aria-pressed="{{m.on}}" onClick="{{m.pick}}" style="border: 0; border-bottom: 4px solid {{m.line}}; background: none; min-height: 44px; padding: 0 14px; font-weight: 600; font-size: 17px; color: {{m.fg}}">{{m.name}}</button></sc-for></div>
@@ -224,7 +229,8 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 </button>
 <div class="det" style="background: {{r.c}}"><div><div style="padding: 14px 34px 8px; display: flex; flex-wrap: wrap; gap: 20px 48px">
 <div style="flex: 2 1 300px"><p style="margin: 0; font-size: 18px; max-width: 60ch">{{r.desk}}</p>
-<label style="display: block; margin-top: 18px; font-weight: 800">Progres {{r.persen}}%<input type="range" min="0" max="100" value="{{r.persen}}" onChange="{{r.slide}}" style="accent-color: {{r.t}}"></label></div>
+<label style="display: block; margin-top: 18px; font-weight: 800">Progres {{r.persen}}%<input type="range" min="0" max="100" value="{{r.persen}}" onChange="{{r.slide}}" style="accent-color: {{r.t}}"></label>
+<div role="group" aria-label="Bagian" style="margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><span style="font-weight: 800; margin-right: 6px">Bagian</span><sc-for list="{{r.bagian}}" as="k"><button aria-pressed="{{k.on}}" onClick="{{k.pilih}}" style="min-height: 44px; padding: 0 14px; border: 3px solid {{r.t}}; background: {{k.bg}}; color: {{k.fg}}; font-weight: 700; font-size: 16px">{{k.nama}}</button></sc-for></div></div>
 <dl style="flex: 1 1 240px; margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 18px; align-content: start"><dt style="font-weight: 800">Target</dt><dd style="margin: 0">{{r.target}}</dd><dt style="font-weight: 800">Kategori</dt><dd style="margin: 0">{{r.kat}}</dd><dt style="font-weight: 800">PIC</dt><dd style="margin: 0">{{r.pic}}</dd><dt style="font-weight: 800">Tenggat</dt><dd style="margin: 0">{{r.tgl}}</dd></dl>
 <div style="flex: none; align-self: flex-end; display: flex; flex-wrap: wrap; gap: 12px"><button onClick="{{r.gandakan}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 16px; border: 4px solid {{r.t}}; background: transparent; color: {{r.t}}">Duplikat KPI</button><button onClick="{{r.edit}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 0; background: #fff; color: #111014">Ubah KPI</button></div>
 </div></div></div>
@@ -233,6 +239,7 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 </sc-for>
 </div>
 </sc-for>
+<sc-if value="{{kosongPilah}}"><p style="margin: 28px 0 0; font-size: 18px; max-width: 58ch">{{pesanPilah}}</p></sc-if>
 <sc-if value="{{empty}}">
 <div style="margin-top: 28px; border: 4px dashed #8F909B; padding: 36px clamp(20px, 4vw, 40px)"><h3 style="margin: 0; font-weight: 800; font-size: 24px; line-height: 1.3">Folder {{monthName}} masih kosong</h3><p style="margin: 8px 0 20px; font-size: 18px; max-width: 58ch">Buat KPI baru, atau salin dari {{prevName}} lalu sesuaikan. KPI yang disalin mulai dari 0%.</p><div style="display: flex; flex-wrap: wrap; gap: 12px"><button onClick="{{add}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: var(--accbg); color: #fff">Tambah KPI</button><button onClick="{{copy}}" style="font-weight: 800; font-size: 17px; min-height: 48px; padding: 0 20px; border: 4px solid var(--acc); background: transparent; color: var(--ink)">Salin dari {{prevName}}</button></div></div>
 </sc-if>
@@ -243,6 +250,7 @@ const TEMPLATE = String.raw`<div class="{{theme}}" style="min-height: 100vh; box
 <h3 style="margin: 0; font-weight: 800; font-size: 24px; line-height: 1.3">{{f.head}}</h3>
 <div><label for="f-judul" style="display: block; font-weight: 600; margin-bottom: 6px">Judul KPI</label><input id="f-judul" class="fld" value="{{f.judul}}" onChange="{{set.judul}}" placeholder="Contoh: Posting 8 konten animasi"></div>
 <div><label for="f-desk" style="display: block; font-weight: 600; margin-bottom: 6px">Deskripsi</label><textarea id="f-desk" class="fld" rows="3" value="{{f.desk}}" onChange="{{set.desk}}" placeholder="Apa yang harus dikerjakan"></textarea></div>
+<div role="group" aria-label="Bagian"><div style="font-weight: 600; margin-bottom: 6px">Bagian</div><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{bagForm}}" as="k"><button aria-pressed="{{k.on}}" onClick="{{k.pilih}}" style="min-height: 48px; padding: 0 18px; border: 3px solid var(--ink); background: {{k.bg}}; color: {{k.fg}}; font-weight: 700; font-size: 17px">{{k.nama}}</button></sc-for></div></div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 20px">
 <div><label for="f-target" style="display: block; font-weight: 600; margin-bottom: 6px">Target</label><input id="f-target" class="fld" value="{{f.target}}" onChange="{{set.target}}" placeholder="Contoh: 8 konten"></div>
 <div><label for="f-tgl" style="display: block; font-weight: 600; margin-bottom: 6px">Tenggat</label><input id="f-tgl" class="fld" value="{{f.tgl}}" onChange="{{set.tgl}}" placeholder="" type="date"></div>
