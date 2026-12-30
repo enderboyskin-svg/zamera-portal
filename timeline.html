@@ -28,6 +28,8 @@ header,main,.hub,.masuk{animation:masuk .6s cubic-bezier(.22,.8,.3,1)}
 .step{clip-path:polygon(0 100%,0 calc(100% - 8px),6px calc(100% - 8px),6px calc(100% - 18px),12px calc(100% - 18px),12px 12px,18px 12px,18px 4px,26px 4px,26px 0,calc(100% - 26px) 0,calc(100% - 26px) 4px,calc(100% - 18px) 4px,calc(100% - 18px) 12px,calc(100% - 12px) 12px,calc(100% - 12px) calc(100% - 18px),calc(100% - 6px) calc(100% - 18px),calc(100% - 6px) calc(100% - 8px),100% calc(100% - 8px),100% 100%)}
 .tile{background-color:var(--tile);background-image:linear-gradient(var(--grout) 4px,transparent 4px),linear-gradient(90deg,var(--grout) 4px,transparent 4px);background-size:44px 44px}
 svg{shape-rendering:crispEdges;display:block}
+.geser{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;align-items:center;margin-top:4px}
+.geser input{accent-color:var(--acc);width:100%;height:44px;margin:0}.geser input:focus-visible{outline:4px solid var(--acc);outline-offset:-4px}
 #kabar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;max-width:min(92vw,520px);background:#121015;color:#ffffff;padding:12px 18px;font:600 16px/1.4 'Noto Sans',system-ui,sans-serif}
 #kabar[hidden]{display:none}
 #akar:empty::before{content:"Loading...";display:block;padding:40px 24px;font:600 18px 'Noto Sans',system-ui,sans-serif}
@@ -35,10 +37,10 @@ svg{shape-rendering:crispEdges;display:block}
 </head>
 <body>
 <div id="akar"></div>
-<script src="assets/config.js?v=2"></script>
-<script src="assets/bahasa.js?v=2"></script>
-<script src="assets/mesin.js?v=2"></script>
-<script src="assets/gudang.js?v=2"></script>
-<script src="assets/hal-timeline.js?v=2"></script>
+<script src="assets/config.js?v=3"></script>
+<script src="assets/bahasa.js?v=3"></script>
+<script src="assets/mesin.js?v=3"></script>
+<script src="assets/gudang.js?v=3"></script>
+<script src="assets/hal-timeline.js?v=3"></script>
 </body>
 </html>
