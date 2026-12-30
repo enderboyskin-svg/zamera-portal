@@ -86,7 +86,7 @@ if ((m = t.match(/\b(?:jam|pukul|at|from)?\s*(\d{1,2})(?:[.:]([0-5]\d))?\s*(?:-|
 if (len === null && (m = t.match(/\b(\d{1,2})\s*(?:jam|hours?|hrs?)\b/i))) { len = +m[1]; t = t.replace(m[0], ' '); }
 if (a === null && (m = t.match(/\b(?:mulai\s*|start\s*)?(?:jam|pukul|at)\s*(\d{1,2})(?:[.:]([0-5]\d))?\b/i))) { a = +m[1] + (+m[2] || 0) / 60; t = t.replace(m[0], ' '); }
 if ((m = t.match(Situs.pola('[\\s,]+', '\\s*$')))) { pic = this.cap(m[1].toLowerCase()); t = t.replace(m[0], ''); }
-t = t.replace(/^[\s,:;.\-]+|[\s,:;.\-]+$/g, '').replace(/\s*,(?=\s*,)/g, '').replace(/\s+/g, ' ');
+t = this.rapi(t).replace(/^[\s,:;.\-]+|[\s,:;.\-]+$/g, '').replace(/\s*,(?=\s*,)/g, '').replace(/\s+/g, ' ');
 return { d, a, len: len && Math.min(8, len), pic, judul: this.cap(t) };
 }
 cap(t) { return t ? t[0].toUpperCase() + t.slice(1) : ''; }
@@ -140,6 +140,8 @@ if (!Array.isArray(l)) l = [];
 return l.filter((x) => x.d in map && x.persen < 100 && x.tgl.startsWith(pre)).map((x) => this.DIVS[map[x.d]][0] + ': ' + Bahasa.judul(x.judul).replace(/\s*\d+ kali sehari/i, '') + T(', 1 jam') + (x.pic ? ', ' + x.pic : ''));
 }
 // Jam disimpan sebagai angka: 9.5 berarti 9 lewat 30 menit
+// Buang karakter tak terlihat di depan judul, biasanya terbawa dari teks yang ditempel
+rapi(t) { return String(t).replace(/^[\s\p{C}\p{Z}\p{M}\u2800\u3164]+/u, '').trim(); }
 menit(n) { return Math.round(n * 60); }
 jam(n) { const m = this.menit(n); return Math.floor(m / 60) + (Bahasa.kini === 'id' ? '.' : ':') + String(m % 60).padStart(2, '0'); }
 lama(n) { const m = this.menit(n), j = Math.floor(m / 60); return [j ? T('{0} jam', j) : '', m % 60 ? T('{0} menit', m % 60) : ''].filter(Boolean).join(' '); }
@@ -165,7 +167,7 @@ const baris = [];
 src.filter((x) => (x.pic || 'Tanpa PIC') === name).sort((x, y) => y.id - x.id).forEach((x) => { baris.push({ x, k: Math.max(-1, ...baris.filter((q) => this.menit(x.a) < tepi(q.x) && this.menit(q.x.a) < tepi(x)).map((q) => q.k)) + 1 }); });
 baris.sort((p, q) => p.x.a - q.x.a || p.k - q.k).forEach(({ x, k }) => {
 const [akun, c, fg] = this.DIVS[x.d], done = x.done && !drafting;
-blocks.push({ ...x, akun: Bahasa.label(akun), judul: x.judul.trim(), tip: [x.judul.trim(), T('{0} sampai {1}', this.jam(x.a), this.jam(x.b)), Bahasa.label(x.bag)].filter(Boolean).join(', '), jam: this.jam(x.a) + '-' + this.jam(x.b), col: this.menit(x.a) - dari * 60 + 2 + ' / ' + (tepi(x) - dari * 60 + 2), row: row + k, bg: done ? 'color-mix(in srgb, ' + c + ' 38%, var(--bg))' : c, fg: done ? 'var(--ink)' : fg, edge: done ? c : '#6B6878',
+blocks.push({ ...x, akun: Bahasa.label(akun), judul: this.rapi(x.judul), tip: [this.rapi(x.judul), T('{0} sampai {1}', this.jam(x.a), this.jam(x.b)), Bahasa.label(x.bag)].filter(Boolean).join(', '), jam: this.jam(x.a) + '-' + this.jam(x.b), col: this.menit(x.a) - dari * 60 + 2 + ' / ' + (tepi(x) - dari * 60 + 2), row: row + k, bg: done ? 'color-mix(in srgb, ' + c + ' 38%, var(--bg))' : c, fg: done ? 'var(--ink)' : fg, edge: done ? c : '#6B6878',
 done, deco: done ? 'line-through' : 'none', box: done ? 'var(--ink)' : 'transparent', ink: done ? 'var(--bg)' : fg, mark: done ? 1 : 0, tickOn: !drafting, label: T(done ? 'Batalkan selesai: {0}' : 'Tandai selesai: {0}', x.judul),
 tick: () => this.put(S.items.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y)), {}), edit: () => this.setState({ form: { ...x }, sure: false }) });
 });
