@@ -13,7 +13,7 @@ boleh(k) { return Gudang.boleh(k); }
 keluar() { Gudang.keluar(); }
 gerbang() {
 const ada = this.akunData().users.length > 0, s = this.saya();
-return { bulanIni: Situs.bulan(), tanggalIni: Situs.tanggal(), kunci: !s, terbuka: !!s, adaSaya: !!s, belumAda: !ada, namaSaya: s ? s.nama : '', peranSaya: s ? Bahasa.label(s.role) : '', kelola: !!s && s.role === 'Owner', keluar: () => this.keluar(), bolehUang: this.boleh('uang'), bolehBiaya: this.boleh('biaya'), bolehOrder: this.boleh('order'), bolehTimeline: this.boleh('timeline') };
+return { bulanIni: Situs.bulan(), tanggalIni: Situs.tanggal(), kunci: !s, terbuka: !!s, adaSaya: !!s, belumAda: !ada, namaSaya: s ? s.nama : '', peranSaya: s ? Bahasa.label(s.role) : '', kelola: !!s && s.role === 'Owner', keluar: () => this.keluar(), bolehUang: this.boleh('uang'), bolehBiaya: this.boleh('biaya'), bolehOrder: this.boleh('order'), bolehTimeline: this.boleh('timeline'), bolehKeuangan: this.boleh('keuangan') };
 }
 // Pesan hiu: berganti tiap 5 menit, atau saat hiunya ditekan
 get MSG() { return [T("Username dan password dibuat oleh owner."), T("Kalau lupa password, hubungi owner."), T("Aku jaga pintunya.")]; }

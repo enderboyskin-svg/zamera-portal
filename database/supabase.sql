@@ -18,7 +18,7 @@ create table if not exists public.simpanan (
   oleh uuid
 );
 alter table public.simpanan drop constraint if exists simpanan_kunci_check;
-alter table public.simpanan add constraint simpanan_kunci_check check (kunci in ('kpi', 'timeline', 'order', 'order-uang', 'biaya', 'setelan', 'inventaris', 'inventaris-uang'));
+alter table public.simpanan add constraint simpanan_kunci_check check (kunci in ('kpi', 'timeline', 'order', 'order-uang', 'biaya', 'setelan', 'inventaris', 'inventaris-uang', 'keuangan', 'rencana'));
 create table if not exists public.akses (role text primary key check (role in ('Admin', 'Tim')), izin jsonb not null);
 create table if not exists public.keadaan (satu boolean primary key default true check (satu), versi bigint not null default 1);
 insert into public.akses values
@@ -73,7 +73,7 @@ create or replace function public.punya_izin(p text) returns boolean language sq
   select coalesce((select a.role = 'Owner' or coalesce((x.izin ->> p)::boolean, false) from public.anggota a left join public.akses x on x.role = a.role where a.id = (select auth.uid()) and a.aktif), false)
 $$;
 
--- Baca data. Harga dan pengeluaran hanya dikirim ke yang punya izin
+-- Baca data. Harga, pengeluaran, dan keuangan studio hanya dikirim ke yang punya izin. Izin keuangan bawaannya mati, jadi hanya owner
 create or replace function public.ambil(p_versi bigint default 0) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare s public.anggota; v bigint; uang boolean;
 begin
@@ -86,7 +86,7 @@ begin
     'saya', jsonb_build_object('id', s.id, 'nama', s.nama, 'username', s.username, 'role', s.role, 'aktif', s.aktif),
     'anggota', (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'nama', a.nama, 'username', a.username, 'role', a.role, 'aktif', a.aktif) order by a.dibuat, a.username), '[]') from public.anggota a where s.role = 'Owner' or a.id = s.id),
     'akses', (select coalesce(jsonb_object_agg(role, izin), '{}') from public.akses),
-    'simpanan', (select coalesce(jsonb_object_agg(kunci, jsonb_build_object('isi', isi, 'versi', versi)), '{}') from public.simpanan where uang or kunci not in ('order-uang', 'biaya', 'inventaris-uang')));
+    'simpanan', (select coalesce(jsonb_object_agg(kunci, jsonb_build_object('isi', isi, 'versi', versi)), '{}') from public.simpanan where (uang or kunci not in ('order-uang', 'biaya', 'inventaris-uang')) and (public.punya_izin('keuangan') or kunci not in ('keuangan', 'rencana'))));
 end $$;
 
 -- Buang kolom yang boleh diubah semua orang, supaya sisanya bisa dibandingkan
@@ -98,7 +98,7 @@ $$;
 create or replace function public.catat(p_oleh uuid, p_nama text, p_kunci text, p_lama jsonb, p_baru jsonb) returns void language plpgsql security definer set search_path = '' as $$
 declare r record; a text; k jsonb;
 begin
-  if p_lama is null or p_kunci not in ('kpi', 'timeline', 'order', 'biaya', 'inventaris') then return; end if;
+  if p_lama is null or p_kunci not in ('kpi', 'timeline', 'order', 'biaya', 'inventaris', 'keuangan') then return; end if;
   for r in
     select coalesce(b.x, l.x) as x, l.x as l, b.x as b
     from (select x from jsonb_array_elements(case when p_kunci = 'order' then p_lama -> 'orders' else p_lama end) x) l
@@ -139,14 +139,14 @@ declare s public.anggota; lama public.simpanan; isi_lama jsonb; jenis text := ca
 begin
   select * into s from public.anggota where id = (select auth.uid()) and aktif;
   if s.id is null then raise exception 'Akun ini tidak punya akses' using errcode = '42501'; end if;
-  if p_kunci is null or p_kunci not in ('kpi', 'timeline', 'order', 'order-uang', 'biaya', 'setelan', 'inventaris', 'inventaris-uang') then raise exception 'Data tidak dikenal' using errcode = '22023'; end if;
+  if p_kunci is null or p_kunci not in ('kpi', 'timeline', 'order', 'order-uang', 'biaya', 'setelan', 'inventaris', 'inventaris-uang', 'keuangan', 'rencana') then raise exception 'Data tidak dikenal' using errcode = '22023'; end if;
   if p_isi is null or jsonb_typeof(p_isi) <> jenis or pg_column_size(p_isi) > 3000000 then raise exception 'Isi data tidak sesuai' using errcode = '22023'; end if;
   if p_kunci = 'setelan' and s.role <> 'Owner' then raise exception 'Hanya owner yang bisa mengubah pengaturan' using errcode = '42501'; end if;
   if p_kunci = 'setelan' and pg_column_size(p_isi) > 4000 then raise exception 'Isi data tidak sesuai' using errcode = '22023'; end if;
   if p_kunci = 'order' and jsonb_typeof(p_isi -> 'orders') is distinct from 'array' then raise exception 'Isi data tidak sesuai' using errcode = '22023'; end if;
   if p_kunci = 'order' and exists (select 1 from jsonb_array_elements(p_isi -> 'orders') x where x ?| array['sepakat', 'real', 'biaya', 'bayar']) then raise exception 'Harga tidak boleh disimpan di sini' using errcode = '22023'; end if;
   if p_kunci = 'inventaris' and exists (select 1 from jsonb_array_elements(p_isi) x where x ? 'harga') then raise exception 'Harga tidak boleh disimpan di sini' using errcode = '22023'; end if;
-  if (p_kunci = 'inventaris' and not public.punya_izin('inventaris')) or (p_kunci = 'inventaris-uang' and not (public.punya_izin('uang') and public.punya_izin('inventaris'))) or (p_kunci = 'biaya' and not (public.punya_izin('uang') and public.punya_izin('biaya'))) or (p_kunci = 'order-uang' and not (public.punya_izin('uang') and public.punya_izin('order')))
+  if (p_kunci in ('keuangan', 'rencana') and not public.punya_izin('keuangan')) or (p_kunci = 'inventaris' and not public.punya_izin('inventaris')) or (p_kunci = 'inventaris-uang' and not (public.punya_izin('uang') and public.punya_izin('inventaris'))) or (p_kunci = 'biaya' and not (public.punya_izin('uang') and public.punya_izin('biaya'))) or (p_kunci = 'order-uang' and not (public.punya_izin('uang') and public.punya_izin('order')))
     then raise exception 'Kamu belum punya izin untuk mengubah ini' using errcode = '42501'; end if;
   perform pg_advisory_xact_lock(hashtext('zamera-' || p_kunci));
   select * into lama from public.simpanan where kunci = p_kunci;
@@ -191,7 +191,7 @@ end $$;
 create or replace function public.atur_izin(p_role text, p_izin text, p_boleh boolean) returns void language plpgsql security definer set search_path = '' as $$
 begin
   perform public.pastikan_owner();
-  if p_izin not in ('uang', 'biaya', 'order', 'timeline', 'inventaris') then raise exception 'Izin tidak dikenal' using errcode = '22023'; end if;
+  if p_izin not in ('uang', 'biaya', 'order', 'timeline', 'inventaris', 'keuangan') then raise exception 'Izin tidak dikenal' using errcode = '22023'; end if;
   update public.akses set izin = jsonb_set(izin, array[p_izin], to_jsonb(p_boleh)) where role = p_role;
 end $$;
 
